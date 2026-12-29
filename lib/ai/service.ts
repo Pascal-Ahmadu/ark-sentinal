@@ -117,15 +117,15 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
       const companies = await app.listCompanies(session);
       const names = companies.map((c) => ({ id: c.company.id, name: c.company.name }));
       const plan = (await planQuery(client, model, question, names)) ?? heuristicPlan(question, names);
-      const category = (plan.category && (CATEGORIES as string[]).includes(plan.category) ? plan.category : undefined) as TransactionCategory | undefined;
-      const rows = await app.listTransactions(session, {
+      const categories = plan.categories.filter((c): c is TransactionCategory => (CATEGORIES as string[]).includes(c));
+      const unfiltered = await app.listTransactions(session, {
         companyId: plan.company_id && companies.some((c) => c.company.id === plan.company_id) ? plan.company_id : undefined,
         direction: plan.direction ?? undefined,
-        category,
         from: plan.from ?? period?.from,
         to: plan.to ?? period?.to,
         q: plan.search ?? undefined,
       });
+      const rows = categories.length > 0 ? unfiltered.filter((v) => categories.includes(v.category)) : unfiltered;
       const aggregates = {
         count: rows.length,
         inflowsKobo: rows.filter((r) => r.transaction.direction === 'credit').reduce((n, r) => n + r.transaction.amountKobo, 0),
@@ -142,7 +142,7 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
         byCompany.set(r.companyName, cur);
       }
       aggregates.byCompany = [...byCompany.values()];
-      const planDescription = [plan.company_id ? `company=${companies.find((c) => c.company.id === plan.company_id)?.company.name ?? plan.company_id}` : 'all companies', plan.direction ?? 'credits and debits', category ? `category=${CATEGORY_LABEL[category]}` : null, plan.from || plan.to ? `${plan.from ?? '…'} to ${plan.to ?? '…'}` : null, plan.search ? `search="${plan.search}"` : null, `intent=${plan.intent}`].filter(Boolean).join('; ');
+      const planDescription = [plan.company_id ? `company=${companies.find((c) => c.company.id === plan.company_id)?.company.name ?? plan.company_id}` : 'all companies', plan.direction ?? 'credits and debits', categories.length > 0 ? `categories=${categories.map((c) => CATEGORY_LABEL[c]).join(' + ')}` : null, plan.from || plan.to ? `${plan.from ?? '…'} to ${plan.to ?? '…'}` : null, plan.search ? `search="${plan.search}"` : null, `intent=${plan.intent}`].filter(Boolean).join('; ');
       const pack = await questionPack(question, rows, aggregates, planDescription);
       const output = plan.unanswerable_reason
         ? { headline: 'This cannot be answered from the register', observations: [{ kind: 'summary' as const, severity: null, claim: plan.unanswerable_reason, transaction_refs: [], confidence: 1 }] }
@@ -158,11 +158,15 @@ export function heuristicPlan(question: string, companies: { id: string; name: s
   const q = question.toLowerCase();
   const company = companies.find((c) => q.includes(c.name.toLowerCase()) || q.includes(c.name.toLowerCase().split(' ')[0]));
   const direction = /\b(debit|debits|outflow|outflows|paid|pay|pays|payment|payments|spent|spend|withdraw|withdrawal)/.test(q) ? 'debit' : /\b(credit|credits|inflow|inflows|receive|receives|received|receipt|receipts|deposit|deposits|income)/.test(q) ? 'credit' : null;
-  const category = CATEGORIES.find((c) => q.includes(CATEGORY_LABEL[c].toLowerCase()) || q.includes(c.replace(/_/g, ' '))) ?? (/(fuel|diesel)/.test(q) ? 'fuel_energy' : /(haulage|logistic|transport|freight)/.test(q) ? 'logistics' : /(fee|charge)/.test(q) ? 'bank_fees' : /(supplier|vendor)/.test(q) ? 'supplier_payment' : null);
+  const categories = new Set<TransactionCategory>(CATEGORIES.filter((c) => q.includes(CATEGORY_LABEL[c].toLowerCase()) || q.includes(c.replace(/_/g, ' '))));
+  if (/(fuel|diesel|energy)/.test(q)) categories.add('fuel_energy');
+  if (/(haulage|logistic|transport|freight)/.test(q)) categories.add('logistics');
+  if (/\b(fee|fees|charge|charges)\b/.test(q)) categories.add('bank_fees');
+  if (/(supplier|vendor)/.test(q)) categories.add('supplier_payment');
   const ref = question.match(/\b(TXN|HB)[A-Z0-9]+\b/i)?.[0].toUpperCase() ?? null;
   const quoted = question.match(/["“]([^"”]+)["”]/)?.[1] ?? null;
   const intent: QueryPlan['intent'] = /\b(largest|biggest|top|highest)\b/.test(q) ? 'largest' : /\b(how much|total|sum)\b/.test(q) ? 'sum' : /\b(how many|count|number of)\b/.test(q) ? 'count' : /\b(latest|recent|last)\b/.test(q) ? 'latest' : 'list';
-  return { company_id: company?.id ?? null, direction, category, from: null, to: null, search: ref ?? quoted, intent, unanswerable_reason: null };
+  return { company_id: company?.id ?? null, direction, categories: [...categories], from: null, to: null, search: ref ?? quoted, intent, unanswerable_reason: null };
 }
 
 async function planQuery(client: Anthropic | null, model: string, question: string, companies: { id: string; name: string }[]): Promise<QueryPlan | null> {
@@ -171,7 +175,7 @@ async function planQuery(client: Anthropic | null, model: string, question: stri
     const response = await client.messages.parse({
       model,
       max_tokens: 1024,
-      system: `You translate a monitoring officer's question about a bank transaction register into a filter that code will execute. Companies available: ${companies.map((c) => `${c.name} (id ${c.id})`).join('; ')}. Categories available: ${CATEGORIES.join(', ')}. Dates are YYYY-MM-DD; the data covers December 2026. Use "search" for words that should match a reference, description or counterparty. Set unanswerable_reason only when the register cannot answer the question at all.`,
+      system: `You translate a monitoring officer's question about a bank transaction register into a filter that code will execute. Companies available: ${companies.map((c) => `${c.name} (id ${c.id})`).join('; ')}. Categories available: ${CATEGORIES.join(', ')}; put every category the question names in "categories" (several combine), or leave it empty for all. Dates are YYYY-MM-DD; the data covers December 2026. Use "search" for words that should match a reference, description or counterparty. Set unanswerable_reason only when the register cannot answer the question at all.`,
       messages: [{ role: 'user', content: question }],
       output_config: { format: zodOutputFormat(queryPlanSchema), effort: 'low' },
     });

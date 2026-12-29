@@ -23,7 +23,7 @@
       "binding": "DB",
       "database_name": "ark-sentinel-db",
       // Create with: npx wrangler d1 create ark-sentinel-db, then paste the id it prints.
-      "database_id": "REPLACE_WITH_NEW_DATABASE_ID",
+      "database_id": "fbc341bd-2be7-421a-a7e5-f73b6912c2bc",
       "migrations_dir": "drizzle/migrations"
     }
   ]

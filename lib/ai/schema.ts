@@ -27,7 +27,8 @@ export type InsightOutput = z.infer<typeof insightOutputSchema>;
 export const queryPlanSchema = z.object({
   company_id: z.string().nullable(),
   direction: z.enum(['credit', 'debit']).nullable(),
-  category: z.string().nullable(),
+  /** Business-activity categories to include; empty means all. Several may be combined. */
+  categories: z.array(z.string()),
   /** YYYY-MM-DD or null. */
   from: z.string().nullable(),
   to: z.string().nullable(),
