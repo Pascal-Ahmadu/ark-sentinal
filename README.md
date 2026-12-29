@@ -6,6 +6,8 @@ Built for the Ark Capital Stage Two Technical Engineering Assessment.
 
 ## Demo credentials
 
+Live application: https://ark-sentinel.carm-portal.workers.dev (Cloudflare Workers + D1, with the supplied dataset already imported and the AI layer configured).
+
 | Role | Email | Password | Sees |
 | --- | --- | --- | --- |
 | Monitoring officer | officer@arkcapital.test | Officer!2026 | Everything; the only role that can import, edit thresholds and review alerts |
