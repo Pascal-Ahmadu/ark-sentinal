@@ -118,9 +118,8 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
   };
 
   const subjectsFor = async (txns: Transaction[]): Promise<Map<string, string>> => {
-    const idsNeeded = [...new Set(txns.map((t) => t.sourceEmailId))];
-    const emails = await Promise.all(idsNeeded.map((id) => store.emails.get(id)));
-    return new Map(emails.filter((e): e is RawEmail => Boolean(e)).map((e) => [e.id, e.subject]));
+    const emails = await store.emails.getMany(txns.map((t) => t.sourceEmailId));
+    return new Map(emails.map((e) => [e.id, e.subject]));
   };
 
   const summarise = (ledger: CompanyLedger, alerts: Alert[], period?: Period): CompanySummary => {
@@ -279,10 +278,11 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
     const rows = importRunId ? await store.exceptions.where({ importRunId }) : await store.exceptions.all();
     const { companies, accounts } = await lookups();
     const byKey = new Map([...accounts.values()].map((a) => [`${a.bank}:${a.accountSuffix}`, a]));
+    const emails = new Map((await store.emails.getMany(rows.map((e) => e.emailId))).map((e) => [e.id, e]));
     return Promise.all(
       rows.map(async (exception) => {
         const account = exception.bank && exception.accountSuffix ? byKey.get(`${exception.bank}:${exception.accountSuffix}`) : undefined;
-        return { exception, email: await store.emails.get(exception.emailId), companyName: account ? (companies.get(account.companyId)?.name ?? null) : null };
+        return { exception, email: emails.get(exception.emailId) ?? null, companyName: account ? (companies.get(account.companyId)?.name ?? null) : null };
       }),
     );
   };

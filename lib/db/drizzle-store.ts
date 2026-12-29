@@ -4,7 +4,7 @@
  * every table because column keys mirror the domain property names.
  */
 
-import { and, eq, isNull, sql, type InferInsertModel } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type InferInsertModel } from 'drizzle-orm';
 import type { BaseSQLiteDatabase, SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Store, Table } from '@/lib/app/ports';
 import { schema } from './schema';
@@ -33,6 +33,17 @@ class DrizzleTable<T extends { id: string }, TTable extends SQLiteTable> impleme
   async get(id: string): Promise<T | null> {
     const rows = await this.db.select().from(this.table).where(eq(this.column('id'), id)).limit(1);
     return (rows[0] as T | undefined) ?? null;
+  }
+
+  async getMany(ids: string[]): Promise<T[]> {
+    const unique = [...new Set(ids)];
+    const out: T[] = [];
+    // D1 caps bound parameters per statement; stay well under it.
+    for (let i = 0; i < unique.length; i += 80) {
+      const chunk = unique.slice(i, i + 80);
+      out.push(...((await this.db.select().from(this.table).where(inArray(this.column('id'), chunk))) as T[]));
+    }
+    return out;
   }
 
   async all(): Promise<T[]> {

@@ -14,6 +14,13 @@ export class InMemoryTable<T extends { id: string }> implements Table<T> {
     return row ? structuredClone(row) : null;
   }
 
+  async getMany(ids: string[]): Promise<T[]> {
+    return [...new Set(ids)].flatMap((id) => {
+      const row = this.rows.get(id);
+      return row ? [structuredClone(row)] : [];
+    });
+  }
+
   async all(): Promise<T[]> {
     return [...this.rows.values()].map((r) => structuredClone(r));
   }

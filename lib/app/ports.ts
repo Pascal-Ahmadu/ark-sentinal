@@ -39,6 +39,8 @@ export interface IdGenerator {
  */
 export interface Table<T extends { id: string }> {
   get(id: string): Promise<T | null>;
+  /** The rows whose ids are listed, in no particular order; unknown ids are skipped. One round trip per batch, not per id. */
+  getMany(ids: string[]): Promise<T[]>;
   all(): Promise<T[]>;
   where(filter: Partial<T>): Promise<T[]>;
   insert(row: T): Promise<T>;
