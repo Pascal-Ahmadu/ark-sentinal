@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     ".wrangler/**",
     "drizzle/**",
+    // Stray nested build output the OpenNext build leaves behind.
+    "prudent-intelligence/**",
   ]),
 ]);
 
