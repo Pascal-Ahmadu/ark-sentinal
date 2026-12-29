@@ -41,6 +41,7 @@ import {
   type CounterpartySummary,
   type ImportInput,
   type ImportReport,
+  type LoanPortfolioItem,
   type MonitoringApp,
   type Period,
   type RiskCheckResult,
@@ -846,6 +847,19 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
       const account = await store.accounts.insert({ id: ids.next('acct'), ...parsed.data });
       await audit(session, 'account.created', 'account', account.id, { companyId: account.companyId, bank: account.bank, accountSuffix: account.accountSuffix });
       return account;
+    },
+
+    async listLoans(session) {
+      const companies = await visibleCompanies(session);
+      const out: LoanPortfolioItem[] = [];
+      for (const company of companies) {
+        const loans = await store.loans.where({ companyId: company.id });
+        if (loans.length === 0) continue;
+        const txns = (await Promise.all((await store.accounts.where({ companyId: company.id })).map((a) => store.transactions.where({ accountId: a.id })))).flat();
+        const asOf = watDate(clock.now());
+        for (const loan of loans) out.push({ loan, schedule: loanSchedule(loan, txns, asOf, loans), companyName: company.name });
+      }
+      return out;
     },
 
     async addLoan(session, input) {

@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { ExclamationCircleIcon } from '@heroicons/react/24/outline';
 import { Button } from './button';
+import { Spinner } from './spinner';
 import { Modal } from './modal';
 
 /**
@@ -94,6 +95,7 @@ export function ConfirmButton({
         ))}
       </form>
       <button type="button" form={id} className={className} disabled={disabled || pending} aria-busy={pending} onClick={() => setOpen(true)}>
+        {pending ? <Spinner /> : null}
         {children}
       </button>
       <ConfirmModal

@@ -111,6 +111,12 @@ export async function userNames(store: Awaited<ReturnType<typeof getServices>>['
   return new Map((await store.users.all()).map((u) => [u.id, u.name]));
 }
 
+export async function loadLoans(role: Role, searchParams: Promise<Search>) {
+  const { session, paths, app } = await portal(role);
+  const sp = await searchParams;
+  return { session, paths, sp, items: await app.listLoans(session) };
+}
+
 export async function loadStatements(role: Role, searchParams: Promise<Search>) {
   const { session, paths, app, store } = await portal(role);
   const sp = await searchParams;

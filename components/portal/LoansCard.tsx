@@ -19,7 +19,7 @@ export const STATUS_TONE: Record<InstalmentStatus, Tone> = { paid: 'success', pa
  */
 export function LoansCard({ companyId, loans, canEdit, transactionHref }: { companyId: string; loans: LoanView[]; canEdit: boolean; transactionHref: (id: string) => string }) {
   return (
-    <Card>
+    <Card id="loans">
       <CardHeader
         title="Loan repayments"
         description="Repayment debits are matched by the lender reference or name in the narration, or a loan repayment narration, and allocated to instalments oldest first. An instalment past its grace period with nothing paid raises a Missed loan repayment alert."

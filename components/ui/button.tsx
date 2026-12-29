@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
+import { Spinner } from './spinner';
 
 type Variant = 'primary' | 'secondary' | 'tertiary' | 'destructive' | 'link';
 type Size = 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress aria-busy:opacity-100';
 
 /** Spec: md = 40px / text-sm / px-4; lg = 44px / text-base / px-[18px]. */
 const sizes: Record<Size, string> = {
@@ -29,8 +30,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
 }
 
-export function Button({ variant = 'primary', size = 'lg', className = '', type = 'button', ...rest }: ButtonProps) {
-  return <button type={type} className={classes(variant, size, className)} {...rest} />;
+/** While `aria-busy` is true the button keeps its colour and shows a spinner before its label, so a long action reads as working rather than disabled. */
+export function Button({ variant = 'primary', size = 'lg', className = '', type = 'button', children, ...rest }: ButtonProps) {
+  const busy = rest['aria-busy'] === true || rest['aria-busy'] === 'true';
+  return (
+    <button type={type} className={classes(variant, size, className)} {...rest}>
+      {busy ? <Spinner /> : null}
+      {children}
+    </button>
+  );
 }
 
 export interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {

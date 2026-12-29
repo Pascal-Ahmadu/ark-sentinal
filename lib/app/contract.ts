@@ -133,6 +133,11 @@ export interface LoanView {
   schedule: LoanSchedule;
 }
 
+/** A facility as listed on the portfolio-wide Loans page. */
+export interface LoanPortfolioItem extends LoanView {
+  companyName: string;
+}
+
 export interface CompanyView extends CompanySummary {
   accounts: AccountView[];
   /** Loan facilities with their derived repayment schedules. */
@@ -355,6 +360,8 @@ export interface MonitoringApp {
   addAccount(session: Session, input: AccountInput): Promise<BankAccount>;
   /** Registers a loan facility to monitor and re-runs the company's rules. */
   addLoan(session: Session, input: LoanInput): Promise<LoanFacility>;
+  /** Every facility the viewer may see, with its schedule as of the latest posting. */
+  listLoans(session: Session): Promise<LoanPortfolioItem[]>;
   listUsers(session: Session): Promise<User[]>;
   inviteUser(session: Session, input: InviteInput): Promise<InviteResult>;
 

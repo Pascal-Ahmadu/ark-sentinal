@@ -28,8 +28,8 @@ function txnLine(t: Transaction, extra = ''): string {
   return `${t.reference} | ${day(t.occurredAt)} | ${t.direction} | ${naira(t.amountKobo)} | ${t.description}${t.counterparty ? ` | cp: ${t.counterparty}` : ''}${t.reportedBalanceKobo !== null ? ` | bank balance ${naira(t.reportedBalanceKobo)}` : ''}${extra}`;
 }
 
-function alertLine(a: Alert): string {
-  return `- [${a.severity}] ${RULE_LABEL[a.rule]} (${a.status}): ${a.message}`;
+function alertLine(a: Alert, companyName?: string): string {
+  return `- [${a.severity}] ${companyName ? `${companyName} · ` : ''}${RULE_LABEL[a.rule]} (${a.status}): ${a.message}`;
 }
 
 async function finish(lines: string[], txns: Transaction[], extraAmounts: number[]): Promise<ContextPack> {
@@ -59,8 +59,13 @@ export async function companyPack(view: CompanyView, transactions: TransactionVi
           '',
         ]
       : []),
+    `LOAN FACILITIES (${view.loans.length}; repayments recognised by lender reference in the narration)`,
+    ...(view.loans.length === 0
+      ? ['- none registered']
+      : view.loans.map(({ loan, schedule }) => `- ${loan.lender} (ref ${loan.reference}): ${naira(loan.instalmentKobo)} ${loan.frequency} × ${loan.instalments} from ${loan.firstDueDate}, grace ${loan.graceDays} days; paid ${schedule.paid}, partial ${schedule.partial}, missed ${schedule.missed}; next due ${schedule.nextDue ? `${schedule.nextDue.dueDate} (instalment ${schedule.nextDue.n}, ${schedule.nextDue.status})` : 'none, fully repaid'}; outstanding principal ${naira(schedule.outstandingPrincipalKobo)}.`)),
+    '',
     `ALERTS (${view.alerts.filter((a) => a.status !== 'resolved').length} open)`,
-    ...view.alerts.slice(0, 40).map(alertLine),
+    ...view.alerts.slice(0, 40).map((a) => alertLine(a)),
     '',
     `TRANSACTIONS (${txns.length}; ref | date | type | amount | description | counterparty | bank-reported balance)`,
     ...txns.map((t) => txnLine(t)),
@@ -88,7 +93,7 @@ export async function alertPack(view: AlertView, balances: Map<string, number>, 
     ...companyView.alerts
       .filter((a) => a.status !== 'resolved' && a.id !== alert.id)
       .slice(0, 10)
-      .map(alertLine),
+      .map((a) => alertLine(a)),
   ];
   const extra = [company.liquidityFloorKobo, company.largeTransferThresholdKobo, companyView.estimatedBalanceKobo, companyView.flows.inflowsKobo, companyView.flows.outflowsKobo, companyView.flows.netKobo, ...[...balances.values()], ...Object.values(alert.data).filter((v): v is number => typeof v === 'number')];
   return finish(lines, txns, extra);
@@ -111,7 +116,8 @@ export async function portfolioPack(summary: PortfolioSummary, companyTxns: Map<
       lines.push(`  ${txnLine(t)}`);
     }
   }
-  lines.push('', 'OPEN ALERTS', ...summary.alerts.slice(0, 40).map(alertLine), '', 'TOP COUNTERPARTIES BY OUTFLOW (name | share of outflows | amount | payments | companies)');
+  const companyNames = new Map(summary.companies.map((c) => [c.company.id, c.company.name]));
+  lines.push('', 'OPEN ALERTS (each line names its company)', ...summary.alerts.slice(0, 40).map((a) => alertLine(a, companyNames.get(a.companyId) ?? a.companyId)), '', 'TOP COUNTERPARTIES BY OUTFLOW (name | share of outflows | amount | payments | companies)');
   for (const cp of counterparties.filter((x) => x.outflowsKobo > 0).slice(0, 10)) lines.push(`- ${cp.name} | ${Math.round(cp.outflowShare * 100)}% | ${naira(cp.outflowsKobo)} | ${cp.debits} | ${cp.companies.join(', ')}`);
   const extra = [summary.estimatedBalanceKobo, summary.flows.inflowsKobo, summary.flows.outflowsKobo, summary.flows.netKobo, ...summary.companies.flatMap((c) => [c.estimatedBalanceKobo, c.company.liquidityFloorKobo, c.flows.inflowsKobo, c.flows.outflowsKobo, c.flows.netKobo]), ...counterparties.slice(0, 10).map((cp) => cp.outflowsKobo)];
   return finish(lines, txns, extra);

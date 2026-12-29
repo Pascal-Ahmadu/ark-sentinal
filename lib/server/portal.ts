@@ -20,6 +20,7 @@ export interface PortalPaths {
   imports: string;
   importRun: (id: string) => string;
   statements: string;
+  loans: string;
   statement: (id: string) => string;
   audit: string;
 }
@@ -41,6 +42,8 @@ export function portalPaths(role: Role): PortalPaths {
     importRun: (id) => `${home}/imports/${id}`,
     // Every role gets the path strings (like imports); only officer and manager get the pages.
     statements: `${home}/statements`,
+    // Company users see their own facilities on the overview; officers and managers get the portfolio list.
+    loans: role === 'company' ? `${home}#loans` : `${home}/loans`,
     statement: (id) => `${home}/statements/${id}`,
     audit: `${home}/audit`,
   };

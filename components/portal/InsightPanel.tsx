@@ -6,6 +6,7 @@ import { SparklesIcon } from '@heroicons/react/24/outline';
 import { ActionFeedback } from '@/components/ui/action-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import type { Insight, ObservationKind } from '@/lib/domain/types';
 import type { ActionState } from '@/lib/server/actions';
 import { formatDateTime } from '@/lib/utils/format';
@@ -69,6 +70,12 @@ export function InsightPanel({ insight, stale, refBase, action, title = 'AI insi
         ) : null}
       </div>
       )}
+      {pending ? (
+        <p className="flex items-center gap-2 rounded-lg bg-[#F6F6F6] px-4 py-3 text-sm text-[#525252]" role="status" aria-live="polite">
+          <Spinner className="text-[#C9A227]" />
+          Reading the current figures, writing the note and checking every citation against the register. Usually 10 to 20 seconds.
+        </p>
+      ) : null}
       {c ? (
         <div className="flex flex-col gap-4">
           <p className={`${compact ? 'text-base' : 'text-lg'} font-semibold leading-7 text-[#292929]`}>{c.headline}</p>
