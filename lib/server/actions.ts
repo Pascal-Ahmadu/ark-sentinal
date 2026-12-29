@@ -62,3 +62,23 @@ export function requiredNumber(formData: FormData, key: string): number {
 }
 
 export const str = (formData: FormData, key: string): string => String(formData.get(key) ?? '').trim();
+
+/**
+ * Naira typed into a form -> integer kobo, parsed as a decimal string so
+ * 1234567.89 never goes through a float (1234567.89 * 100 is 123456788.99999999).
+ * Accepts thousands separators and a currency sign; at most two decimals.
+ * Returns NaN when unreadable so the domain schema reports the field.
+ */
+export function nairaToKobo(formData: FormData, key: string): number {
+  const n = optionalNairaToKobo(formData, key);
+  return n === null ? Number.NaN : n;
+}
+
+export function optionalNairaToKobo(formData: FormData, key: string): number | null {
+  const raw = str(formData, key).replace(/[₦,\s]/g, '');
+  if (!raw) return null;
+  const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(raw);
+  if (!m) return Number.NaN;
+  const kobo = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'));
+  return m[1] ? -kobo : kobo;
+}

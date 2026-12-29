@@ -42,6 +42,7 @@ export function AskForm({ initial, examples, variant = 'hero' }: { initial: stri
             }}
             placeholder={hero ? 'Ask anything about the register, for example “largest outflows for Horizon last week”' : 'Ask a follow-up…'}
             autoComplete="off"
+            maxLength={500}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'question-error' : 'question-hint'}
             className={`min-w-0 flex-1 resize-none bg-transparent text-[#292929] placeholder:text-[#BDBDBD] focus:outline-none ${hero ? 'py-2 text-lg leading-7' : 'py-2 text-base leading-6'}`}

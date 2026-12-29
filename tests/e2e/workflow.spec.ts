@@ -61,7 +61,8 @@ test('officer reviews an alert and opens the transaction behind it', async ({ pa
 
   const txn = page.locator('main a[href^="/officer/transactions/"]').first();
   await txn.click();
-  await expect(page.locator('main')).toContainText('Original notification');
+  // The dev server compiles the detail route on first visit; allow for it like the sign-in waits above.
+  await expect(page.locator('main')).toContainText('Original notification', { timeout: 120_000 });
   await expect(page.locator('main')).toContainText('Matches reported');
 });
 

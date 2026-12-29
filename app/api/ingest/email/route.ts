@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SYSTEM_SESSION } from '@/lib/app/contract';
+import { bearerMatches } from '@/lib/server/bearer';
 import { getServices } from '@/lib/server/context';
 
 /**
@@ -15,9 +16,7 @@ import { getServices } from '@/lib/server/context';
 export async function POST(request: NextRequest) {
   const { app, env } = await getServices();
   if (!env.INBOX_WEBHOOK_SECRET) return NextResponse.json({ error: 'Inbox integration is not configured (INBOX_WEBHOOK_SECRET).' }, { status: 503 });
-  const auth = request.headers.get('authorization') ?? '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  if (!token || !timingSafeEqual(token, env.INBOX_WEBHOOK_SECRET)) return NextResponse.json({ error: 'Unauthorised.' }, { status: 401 });
+  if (!bearerMatches(request, env.INBOX_WEBHOOK_SECRET)) return NextResponse.json({ error: 'Unauthorised.' }, { status: 401 });
 
   const type = request.headers.get('content-type') ?? '';
   let fileName = `inbox-${new Date().toISOString().replace(/[:.]/g, '-')}.mbox`;
@@ -40,11 +39,4 @@ export async function POST(request: NextRequest) {
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Import failed.' }, { status: 422 });
   }
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }

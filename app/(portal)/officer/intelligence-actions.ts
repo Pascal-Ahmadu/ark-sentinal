@@ -3,16 +3,35 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { buildReportMarkdown } from '@/lib/ai/report';
-import { type ActionState, formValues, optionalNumber, requiredNumber, stateFromError, str } from '@/lib/server/actions';
+import { type ActionState, formValues, nairaToKobo, optionalNumber, requiredNumber, stateFromError, str } from '@/lib/server/actions';
 import { getServices } from '@/lib/server/context';
 import { requireSession } from '@/lib/server/session';
 import { formatDateTime } from '@/lib/utils/format';
 import { periodFrom } from '@/lib/utils/search-params';
+import type { Insight, Session } from '@/lib/domain/types';
+
+const AI_COOLDOWN_MS = 10_000;
+export const MAX_QUESTION_LENGTH = 500;
+
+/**
+ * One model call per user per ten seconds for each kind of note. The key on
+ * the deployment is real money; this keeps a held-down button, a double
+ * submit or a script from draining it, without a separate store.
+ */
+async function aiCooldown(session: Session, kind: Insight['kind']): Promise<string | null> {
+  const { app } = await getServices();
+  const last = (await app.listInsights(session, { kind, limit: 25 })).find((i) => i.createdBy === session.userId);
+  if (!last) return null;
+  const age = Date.now() - Date.parse(last.createdAt);
+  return age < AI_COOLDOWN_MS ? `Please wait ${Math.ceil((AI_COOLDOWN_MS - age) / 1000)} seconds before generating again.` : null;
+}
 
 /** Company summary: officers and managers may generate; company users read what exists. */
 export async function generateCompanyInsightAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireSession();
   if (session.role === 'company') return { ok: false, message: 'Ask your monitoring officer to generate insights.' };
+  const wait = await aiCooldown(session, 'company_summary');
+  if (wait) return { ok: false, message: wait };
   try {
     const { intelligence } = await getServices();
     const r = await intelligence.companySummary(session, str(formData, 'companyId'));
@@ -26,6 +45,8 @@ export async function generateCompanyInsightAction(_prev: ActionState, formData:
 export async function explainAlertAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireSession();
   if (session.role === 'company') return { ok: false, message: 'Ask your monitoring officer to generate explanations.' };
+  const wait = await aiCooldown(session, 'alert_explanation');
+  if (wait) return { ok: false, message: wait };
   try {
     const { intelligence } = await getServices();
     const r = await intelligence.explainAlert(session, str(formData, 'alertId'));
@@ -39,6 +60,8 @@ export async function explainAlertAction(_prev: ActionState, formData: FormData)
 export async function portfolioBriefingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireSession();
   if (session.role === 'company') return { ok: false, message: 'Not available for company accounts.' };
+  const wait = await aiCooldown(session, 'portfolio_briefing');
+  if (wait) return { ok: false, message: wait };
   try {
     const { intelligence } = await getServices();
     const r = await intelligence.portfolioBriefing(session, periodFrom({ from: str(formData, 'from') || undefined, to: str(formData, 'to') || undefined }));
@@ -54,6 +77,9 @@ export async function askQuestionAction(_prev: ActionState, formData: FormData):
   const session = await requireSession();
   const question = str(formData, 'question');
   if (question.length < 3) return { ok: false, message: 'Ask a question about the transactions.', fieldErrors: { question: 'Type a question.' }, values: { question } };
+  if (question.length > MAX_QUESTION_LENGTH) return { ok: false, message: `Keep the question under ${MAX_QUESTION_LENGTH} characters.`, fieldErrors: { question: `Under ${MAX_QUESTION_LENGTH} characters, please.` }, values: { question } };
+  const wait = await aiCooldown(session, 'question');
+  if (wait) return { ok: false, message: wait, fieldErrors: { question: wait }, values: { question } };
   let insightId: string;
   try {
     const { intelligence } = await getServices();
@@ -125,8 +151,8 @@ function companyInputFrom(formData: FormData) {
   return {
     name: str(formData, 'name'),
     sector: str(formData, 'sector'),
-    liquidityFloorKobo: Math.round(requiredNumber(formData, 'liquidityFloor') * 100),
-    largeTransferThresholdKobo: Math.round(requiredNumber(formData, 'largeTransferThreshold') * 100),
+    liquidityFloorKobo: nairaToKobo(formData, 'liquidityFloor'),
+    largeTransferThresholdKobo: nairaToKobo(formData, 'largeTransferThreshold'),
     ruleSettings: ruleSettingsFrom(formData),
   };
 }
@@ -166,7 +192,7 @@ export async function addAccountAction(_prev: ActionState, formData: FormData): 
   try {
     const { app } = await getServices();
     const bank = str(formData, 'bank');
-    await app.addAccount(session, { companyId: str(formData, 'companyId'), bank: bank === 'bank_b' ? 'bank_b' : 'bank_a', accountSuffix: str(formData, 'accountSuffix'), openingBalanceKobo: Math.round(requiredNumber(formData, 'openingBalance') * 100), openingDate: str(formData, 'openingDate') });
+    await app.addAccount(session, { companyId: str(formData, 'companyId'), bank: bank === 'bank_b' ? 'bank_b' : 'bank_a', accountSuffix: str(formData, 'accountSuffix'), openingBalanceKobo: nairaToKobo(formData, 'openingBalance'), openingDate: str(formData, 'openingDate') });
     revalidatePath('/', 'layout');
     return { ok: true, message: 'Account added. Notifications for it will post from the next import.', values };
   } catch (error) {
@@ -191,8 +217,8 @@ export async function addLoanAction(_prev: ActionState, formData: FormData): Pro
       companyId: str(formData, 'companyId'),
       lender: str(formData, 'lender').trim(),
       reference: str(formData, 'reference').trim(),
-      principalKobo: Math.round(requiredNumber(formData, 'principal') * 100),
-      instalmentKobo: Math.round(requiredNumber(formData, 'instalment') * 100),
+      principalKobo: nairaToKobo(formData, 'principal'),
+      instalmentKobo: nairaToKobo(formData, 'instalment'),
       frequency: frequency === 'weekly' || frequency === 'quarterly' ? frequency : 'monthly',
       firstDueDate: str(formData, 'firstDueDate'),
       instalments: Math.round(requiredNumber(formData, 'instalments')),

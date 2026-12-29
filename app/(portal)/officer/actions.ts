@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { MAX_IMPORT_BYTES } from '@/lib/app/monitoring-app';
-import { type ActionState, formValues, requiredNumber, stateFromError, str } from '@/lib/server/actions';
+import { type ActionState, formValues, nairaToKobo, optionalNairaToKobo, stateFromError, str } from '@/lib/server/actions';
 import { getServices } from '@/lib/server/context';
 import { requireSession } from '@/lib/server/session';
 import { watLocalToIso } from '@/lib/utils/wat';
@@ -52,8 +52,8 @@ export async function updateThresholdsAction(_prev: ActionState, formData: FormD
   try {
     const { app } = await getServices();
     await app.updateThresholds(session, str(formData, 'companyId'), {
-      liquidityFloorKobo: Math.round(requiredNumber(formData, 'liquidityFloor') * 100),
-      largeTransferThresholdKobo: Math.round(requiredNumber(formData, 'largeTransferThreshold') * 100),
+      liquidityFloorKobo: nairaToKobo(formData, 'liquidityFloor'),
+      largeTransferThresholdKobo: nairaToKobo(formData, 'largeTransferThreshold'),
     });
     revalidatePath('/', 'layout');
     return { ok: true, message: 'Alerts were re-evaluated against the new thresholds.', values };
@@ -112,12 +112,6 @@ export async function addObservationAction(_prev: ActionState, formData: FormDat
   }
 }
 
-const optionalNaira = (formData: FormData, name: string): number | null => {
-  const raw = str(formData, name).trim();
-  if (!raw) return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
-};
 
 /** Posts a set-aside email with the officer's corrected fields. */
 export async function postExceptionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -134,11 +128,11 @@ export async function postExceptionAction(_prev: ActionState, formData: FormData
       accountSuffix: str(formData, 'accountSuffix').trim(),
       reference: str(formData, 'reference').trim(),
       direction: direction === 'credit' ? 'credit' : 'debit',
-      amountKobo: Math.round(requiredNumber(formData, 'amount') * 100),
+      amountKobo: nairaToKobo(formData, 'amount'),
       occurredAt: occurredAt ?? str(formData, 'occurredAt'),
       description: str(formData, 'description').trim(),
       counterparty: counterparty || null,
-      reportedBalanceKobo: optionalNaira(formData, 'reportedBalance'),
+      reportedBalanceKobo: optionalNairaToKobo(formData, 'reportedBalance'),
     });
     revalidatePath('/', 'layout');
     return { ok: true, message: `${transaction.reference} is now in the register and the company's alerts were re-evaluated.`, values };

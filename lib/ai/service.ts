@@ -65,6 +65,12 @@ Rules:
 export function createIntelligence({ app, store, client, model }: IntelligenceDeps) {
   const modelName = client ? model : FALLBACK_MODEL;
 
+  /** A failed model call falls back to the rule-based narrative, but never silently: the reason goes to the Worker log. */
+  const modelFailure = (error: unknown): null => {
+    console.error(JSON.stringify({ event: 'model.failed', model, error: error instanceof Error ? error.message : String(error) }));
+    return null;
+  };
+
   async function ask(instruction: string, pack: ContextPack): Promise<InsightOutput | null> {
     if (!client) return null;
     const response = await client.messages.parse({
@@ -93,7 +99,7 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
       const [view, transactions] = await Promise.all([app.getCompany(session, companyId), app.listTransactions(session, { companyId })]);
       const forecast = forecastBalance(view.series, view.company.liquidityFloorKobo);
       const pack = await companyPack(view, transactions, forecast);
-      const output = await ask(`Write the monitoring note for ${view.company.name} as it would go to credit committee: the position against the floor and the verdict on repayment capacity first; then the cash flow trend with its drivers; anything unusual, with references; the risks that are building, including the forecast and any loan instalment status; and two or three actions, each with an owner and a date. Figures instead of adjectives. Keep it to what a reviewer needs in order to decide whether to act this week.`, pack).catch(() => null);
+      const output = await ask(`Write the monitoring note for ${view.company.name} as it would go to credit committee: the position against the floor and the verdict on repayment capacity first; then the cash flow trend with its drivers; anything unusual, with references; the risks that are building, including the forecast and any loan instalment status; and two or three actions, each with an owner and a date. Figures instead of adjectives. Keep it to what a reviewer needs in order to decide whether to act this week.`, pack).catch(modelFailure);
       return persist(session, 'company_summary', output ?? fallbackCompanySummary(view, transactions, forecast), pack, { companyId, alertId: null }, null, output === null);
     },
 
@@ -108,7 +114,7 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
         for (const e of runLedger(account, await store.transactions.where({ accountId }))) balances.set(e.transaction.id, e.balanceAfterKobo);
       }
       const pack = await alertPack(view, balances, companyView);
-      const output = await ask(`Write the alert note a credit officer would file: what triggered it, in one plain sentence with the figures; what it means for the company's liquidity headroom and repayment capacity; how it connects to the other open alerts; and exactly what to verify, with whom, before it can be closed. Facts and references, no adjectives.`, pack).catch(() => null);
+      const output = await ask(`Write the alert note a credit officer would file: what triggered it, in one plain sentence with the figures; what it means for the company's liquidity headroom and repayment capacity; how it connects to the other open alerts; and exactly what to verify, with whom, before it can be closed. Facts and references, no adjectives.`, pack).catch(modelFailure);
       return persist(session, 'alert_explanation', output ?? fallbackAlertExplanation(view, balances), pack, { companyId: view.company.id, alertId }, null, output === null);
     },
 
@@ -118,7 +124,7 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
       const txns = new Map<string, TransactionView[]>();
       for (const c of summary.companies) txns.set(c.company.id, await app.listTransactions(session, { companyId: c.company.id, ...period }));
       const pack = await portfolioPack(summary, txns, counterparties);
-      const output = await ask(`Write the weekly portfolio monitoring note for the credit team: rank the companies from most to least at risk with one factual line each (balance against floor, net cash flow, open alerts, instalment status); state the exposures building across the book (concentration, liquidity headroom, missed repayments, reported-versus-estimated balance gaps); and close with this week's priorities as actions, each with an owner and a date. Attribute every alert to the company named on its line. Figures instead of adjectives.`, pack).catch(() => null);
+      const output = await ask(`Write the weekly portfolio monitoring note for the credit team: rank the companies from most to least at risk with one factual line each (balance against floor, net cash flow, open alerts, instalment status); state the exposures building across the book (concentration, liquidity headroom, missed repayments, reported-versus-estimated balance gaps); and close with this week's priorities as actions, each with an owner and a date. Attribute every alert to the company named on its line. Figures instead of adjectives.`, pack).catch(modelFailure);
       return persist(session, 'portfolio_briefing', output ?? fallbackPortfolioBriefing(summary), pack, { companyId: null, alertId: null }, null, output === null);
     },
 
@@ -156,7 +162,7 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
       const pack = await questionPack(question, rows, aggregates, planDescription);
       const output = plan.unanswerable_reason
         ? { headline: 'This cannot be answered from the register', observations: [{ kind: 'summary' as const, severity: null, claim: plan.unanswerable_reason, transaction_refs: [], confidence: 1 }] }
-        : await ask(`Answer the question using only the rows and aggregates in the pack. Lead with the direct answer (use the RESULT totals for sums and counts), cite the references of the rows you mention, and say plainly if the rows do not fully answer it.`, pack).catch(() => null);
+        : await ask(`Answer the question using only the rows and aggregates in the pack. Lead with the direct answer (use the RESULT totals for sums and counts), cite the references of the rows you mention, and say plainly if the rows do not fully answer it.`, pack).catch(modelFailure);
       const companyId = plan.company_id && companies.some((c) => c.company.id === plan.company_id) ? plan.company_id : null;
       const registerQuery = queryString({ companyId: companyId ?? undefined, direction: plan.direction ?? undefined, category: categories.length === 1 ? categories[0] : undefined, from: plan.from ?? period?.from, to: plan.to ?? period?.to, q: plan.search ?? undefined });
       const generated = await persist(session, 'question', output ?? fallbackAnswer(rows, aggregates), pack, { companyId, alertId: null }, question, output === null, registerQuery || undefined);

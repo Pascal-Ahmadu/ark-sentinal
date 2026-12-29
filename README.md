@@ -193,6 +193,23 @@ npm run db:seed:remote
 npm run deploy
 ```
 
+## Scope decisions
+
+Things left out on purpose, so the core stays explainable:
+
+- **Posted transactions are immutable.** Corrections go through re-import or the set-aside flow, never an edit screen, so the audit trail stays complete.
+- **Statements never post.** Reconciliation reports differences; the email notifications remain the single source of truth for the ledger.
+- **Loans track instalments, not interest.** Outstanding principal is an estimate; amortisation and fees are out of scope for repayment monitoring.
+- **Statistical rules, not a learned model.** Two companies and ten days of data cannot train one, and a z-score against the company's own history can be explained to a credit committee.
+- **No MFA or password reset.** Throttled sign-in and server-side sessions are in; the demo logins must stay frictionless for reviewers.
+- **Naira only, as integer kobo.** The dataset is single-currency and integer money removes rounding bugs.
+- **AI notes on demand, flagged when stale.** Not regenerated after every import, for cost control and a human-triggered audit trail. Company users read the officer's notes rather than generating their own.
+- **In-memory aggregation and synchronous imports.** Right for hundreds of rows; the production section names what changes at thousands.
+
+## Development hours
+
+Actual time spent: **[fill in before submitting]** hours, across design, implementation, testing and deployment.
+
 ## Known limitations
 
 - AI narratives depend on a configured model; without one the rule-based fallback is used and labelled. Model answers are guarded, not guaranteed: the human-review flag exists for a reason.
