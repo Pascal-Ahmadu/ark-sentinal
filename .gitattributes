@@ -1,0 +1,6 @@
+# The supplied dataset must stay byte-identical in every clone: no line-ending conversion.
+data/** -text
+# Images and the brief are binary.
+*.png binary
+*.jpg binary
+*.pdf binary

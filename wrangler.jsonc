@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ark-sentinel",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Self-reference service binding required by OpenNext (name must match "name" above).
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "ark-sentinel"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ark-sentinel-db",
+      // Create with: npx wrangler d1 create ark-sentinel-db, then paste the id it prints.
+      "database_id": "REPLACE_WITH_NEW_DATABASE_ID",
+      "migrations_dir": "drizzle/migrations"
+    }
+  ]
+}

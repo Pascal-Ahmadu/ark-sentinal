@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Ark Capital's monochrome identity: near-black ink and
+ * surfaces, warm off-white, white on dark, with the logo's gold reserved for
+ * small accents (chart series, the mark). "brand" is the black scale so the
+ * component library's brand-* classes stay meaningful. Inter, 8px radius,
+ * xs shadow. Light theme only for the MVP.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #f5f5f4;
+  --color-brand-100: #e9e7e3;
+  --color-brand-200: #d6d3d1;
+  --color-brand-300: #a8a29e;
+  --color-brand-500: #57534e;
+  --color-brand-600: #171717;
+  --color-brand-700: #0a0a0a;
+  --color-brand-800: #000501;
+  --color-brand-900: #000000;
+
+  --color-gold-300: #e6c777;
+  --color-gold-500: #c9a227;
+  --color-gold-700: #9a7a16;
+
+  --color-neutral-50: #fafafa;
+  --color-neutral-100: #f5f5f5;
+  --color-neutral-200: #e5e5e5;
+  --color-neutral-300: #d4d4d4;
+  --color-neutral-400: #a3a3a3;
+  --color-neutral-500: #737373;
+  --color-neutral-600: #525252;
+  --color-neutral-700: #404040;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #171717;
+
+  --color-success-600: #079455;
+  --color-warning-600: #dc6803;
+  --color-error-500: #f04438;
+  --color-error-600: #d92d20;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+html {
+  color-scheme: light;
+}
+
+/* Mouse and touch focus show nothing; keyboard focus shows a subtle ring. */
+*:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-brand-300);
+  outline-offset: 2px;
+}
+
+/* On the black header a grey ring is invisible; use white. */
+.bg-brand-700 :focus-visible {
+  outline-color: rgb(255 255 255 / 0.8);
+}
+
+/* Form fields keep a soft ring. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='combobox']:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--color-brand-100);
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-neutral-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
