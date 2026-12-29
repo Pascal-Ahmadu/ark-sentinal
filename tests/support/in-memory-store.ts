@@ -63,6 +63,9 @@ export function createInMemoryStore(): Store {
     insights: new InMemoryTable(),
     notifications: new InMemoryTable(),
     reports: new InMemoryTable(),
+    loans: new InMemoryTable(),
+    statements: new InMemoryTable(),
+    statementLines: new InMemoryTable(),
   };
 }
 

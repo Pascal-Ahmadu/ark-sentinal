@@ -180,3 +180,27 @@ export async function markNotificationsReadAction(): Promise<void> {
   await app.markNotificationsRead(session);
   revalidatePath('/', 'layout');
 }
+
+export async function addLoanAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await requireSession('officer');
+  const values = formValues(formData, ['lender', 'reference', 'principal', 'instalment', 'frequency', 'firstDueDate', 'instalments', 'graceDays']);
+  try {
+    const { app } = await getServices();
+    const frequency = str(formData, 'frequency');
+    const loan = await app.addLoan(session, {
+      companyId: str(formData, 'companyId'),
+      lender: str(formData, 'lender').trim(),
+      reference: str(formData, 'reference').trim(),
+      principalKobo: Math.round(requiredNumber(formData, 'principal') * 100),
+      instalmentKobo: Math.round(requiredNumber(formData, 'instalment') * 100),
+      frequency: frequency === 'weekly' || frequency === 'quarterly' ? frequency : 'monthly',
+      firstDueDate: str(formData, 'firstDueDate'),
+      instalments: Math.round(requiredNumber(formData, 'instalments')),
+      graceDays: Math.round(requiredNumber(formData, 'graceDays')),
+    });
+    revalidatePath('/', 'layout');
+    return { ok: true, message: `${loan.lender} facility added. Its instalments are now checked after every import and nightly.`, values };
+  } catch (error) {
+    return stateFromError(error, values);
+  }
+}

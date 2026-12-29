@@ -7,6 +7,10 @@
 import type { Direction, TransactionCategory } from './types';
 
 const RULES: { category: TransactionCategory; direction?: Direction; pattern: RegExp }[] = [
+  // First so a repayment narration beats 'services' and 'bank_fees'. Deterministic keyword
+  // trade-off: any debit narration carrying these words is categorised as a loan repayment.
+  // Debits only: an inbound disbursement ('Loan drawdown from Ark Capital') is not a repayment.
+  { category: 'loan_repayment', direction: 'debit', pattern: /\b(loan|repayment|repaid|repay)\b/i },
   { category: 'export_proceeds', direction: 'credit', pattern: /\bexport\b/i },
   { category: 'sales_receipts', direction: 'credit', pattern: /\b(sales?|receipts?|proceeds|retail settlement|trade settlement)\b/i },
   { category: 'customer_payment', direction: 'credit', pattern: /\b(customer|buyer|distributor|trading|merchants?|ltd|limited|plc|settlement)\b/i },
@@ -38,6 +42,7 @@ export const CATEGORY_LABEL: Record<TransactionCategory, string> = {
   bank_fees: 'Bank fees and charges',
   rent_utilities: 'Rent and utilities',
   services: 'Services and contractors',
+  loan_repayment: 'Loan repayments',
   other: 'Other',
 };
 

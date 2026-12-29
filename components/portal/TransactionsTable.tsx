@@ -11,6 +11,7 @@ export const TRANSACTION_COLUMNS: ListColumn[] = [
   { key: 'when', header: 'Date and time' },
   { key: 'company', header: 'Company · account' },
   { key: 'description', header: 'Description' },
+  { key: 'counterparty', header: 'Counterparty' },
   { key: 'category', header: 'Category' },
   { key: 'reference', header: 'Reference' },
   { key: 'direction', header: 'Type' },
@@ -28,6 +29,7 @@ export function transactionRow(v: TransactionView, href: (id: string) => string)
       when: t.occurredAt,
       company: `${v.companyName} ${v.accountLabel}`,
       description: t.description,
+      counterparty: t.counterparty ?? '',
       category: CATEGORY_LABEL[v.category],
       reference: t.reference,
       direction: t.direction,
@@ -37,7 +39,8 @@ export function transactionRow(v: TransactionView, href: (id: string) => string)
     cells: [
       <TextWithSupport key="w" text={formatDate(t.occurredAt)} support={formatTime(t.occurredAt)} />,
       <TextWithSupport key="c" text={v.companyName} support={v.accountLabel} />,
-      <TextWithSupport key="d" text={t.description || '—'} support={t.counterparty ? `Counterparty: ${t.counterparty}` : undefined} />,
+      <TextWithSupport key="d" text={t.description || '—'} />,
+      <span key="cp" className={t.counterparty ? 'text-[#292929]' : 'text-[#BDBDBD]'}>{t.counterparty ?? 'Not named'}</span>,
       <Badge key="cat" tone="neutral" dot={false}>
         {CATEGORY_LABEL[v.category]}
       </Badge>,

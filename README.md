@@ -66,6 +66,21 @@ The import report lists posted totals per account, every set-aside email with a 
 
 7. **Resolve.** A set-aside email is not a dead end. On the report's Set aside tab an officer can **Post** it (a modal shows what the bank wrote, pre-fills whatever the extractor could read, and takes the corrected fields through the same validation, registry lookup and duplicate check as an import; the row posts with the email as its source and the company's alerts are re-evaluated) or **Dismiss** it with a reason. Both are audited (`exception.posted`, `exception.dismissed`); nothing can be posted or dismissed twice, and duplicates stay informational.
 
+## Bank statement reconciliation
+
+An officer uploads one account's bank statement export as CSV on the **Statements** page (also reachable from the company profile's Bank accounts card); managers see the same pages read-only, and company users see none, the same policy as reports. The parser is lenient about headers (Date or Value date, Narration or Description, Debit/Credit columns or a signed Amount with a DR/CR column, an optional running Balance) and reads every amount into integer kobo with integer arithmetic. Unreadable rows are reported as issues, never guessed.
+
+Matching is a pure two-pass function over the posted register:
+
+1. **By reference**, case-insensitive, each register transaction consumed at most once. A reference hit whose amount or direction differs is reported as **mismatched** with both sides shown.
+2. **By date, direction and amount**, one-to-one, for lines with no reference hit.
+
+Leftover statement lines are **on the statement only** (for example a fee the bank never emailed about); register transactions inside the statement period that no line consumed are **missing from the statement**. The statement's stated opening and closing balances are compared with the running estimate at those points; the two are never merged. Reconciliation posts nothing to the register: it is a report, stored with the per-line results and audited as `statement.imported`.
+
+**Duplicate policy:** re-uploading the same file bytes for the same account is rejected, by a SHA-256 content hash backed by a unique `(account_id, content_hash)` index. A stored statement is audit evidence, so replacing it would orphan its audit entry; a corrected file (different bytes) simply creates a new statement. **Snapshot semantics:** a statement reflects the register at upload time; a later email import that posts a previously missing transaction does not rewrite an existing statement's result.
+
+**Demo walkthrough:** log in as the officer, run the email import first, then open Statements and upload `data/samples/alpha_bank_a_1234_statement.csv` against the Bank A account ending 1234. Expect 1 line on the statement only (the appended `SERVICE CHARGE DEC 2026` fee), 1 register transaction missing from the statement (`TXN010`, deliberately omitted), 0 mismatches, every other line matched, and the closing balances disagreeing by exactly those two amounts. The Horizon sample (`data/samples/horizon_bank_b_5678_statement.csv`, omitting `HB010`) behaves the same way. Upload the same file again to see the duplicate rejection. `npx tsx scripts/make-statement-samples.ts` regenerates both files from the dataset.
+
 ## Financial calculation and risk detection
 
 - **Posting order** within an account is transaction time, then reference (the tie-break the dataset README specifies).
@@ -109,7 +124,7 @@ Safeguards, in order:
 
 ## Risk indicators
 
-Eight rules run after every import, on threshold or settings changes, and when a company is edited. Each produces alerts with a stable fingerprint so re-running never duplicates one; alerts whose trigger no longer exists close automatically with a note.
+Nine rules run after every import, on threshold or settings changes, and when a company is edited. Each produces alerts with a stable fingerprint so re-running never duplicates one; alerts whose trigger no longer exists close automatically with a note.
 
 | Rule | Fires when | Setting |
 | --- | --- | --- |
@@ -121,16 +136,30 @@ Eight rules run after every import, on threshold or settings changes, and when a
 | Outflow spike | A window’s outflows exceed the prior window by a multiple | Window, multiplier (2×) |
 | Unusual transaction frequency | A day’s count is far above the company mean | z-score (2) |
 | Deviation from usual behaviour | A debit far above the company’s historical debits, under the hard threshold | z-score (2.5), min samples (10) |
+| Missed loan repayment | A configured instalment passes its due date and grace days with nothing paid | Facility terms (see below) |
 
 All settings are per company (Edit company on the profile), validated, audited, and re-evaluated on save.
 
+### Loan-repayment monitoring
+
+The provided dataset contains zero loan or repayment transactions (verified), so this feature is configuration-driven, as the brief's allowance for additional synthetic configuration permits. When an officer registers a loan facility for a company (Add facility on the company profile: lender, narration reference, principal, instalment, frequency, first due date, number of instalments, grace days, all money in integer kobo), the platform derives the contractual schedule of due dates, detects repayment debits if any are present, and raises Missed loan repayment alerts for instalments past their grace period with nothing paid. On this dataset those alerts genuinely fire: that is the honest truth of the data and is by design.
+
+- **Matching.** A repayment is a debit whose narration or counterparty carries the lender reference or name (case-insensitive), or whose narration categorises as a loan repayment (keywords loan, repayment, repaid, repay; debits only, so an inbound disbursement is never labelled a repayment). When a company holds several facilities each debit funds at most one of them: the reference is the strongest signal, then the lender name (a tie goes to the facility due first), and the bare keyword match counts only when the company has exactly one facility. Matched debits are allocated to instalments oldest first, so part payments show as partial and an overpayment spills into the next instalment. The keyword match is a deterministic trade-off: a future import whose narration carries the word loan in an unrelated sense would be categorised as a loan repayment.
+- **Severity.** Medium for a single missed instalment, high from the second consecutive miss on.
+- **Idempotency and auto-resolve.** Fingerprints are `repayment_missed:<companyId>:<loanId>:<dueDate>`, so two facilities due the same day never collide, re-running imports never duplicates an alert, and a later matched repayment removes the trigger, which closes the alert automatically through the existing sweep. (An alert raised under the older `repayment_missed:<companyId>:<dueDate>` form is auto-resolved as no longer triggered on the next rule pass while its replacement is raised.)
+- **The calendar.** Whether an instalment is missed is judged against the clock at each rule pass: an import, a company or facility save, or the nightly scheduled risk check (`POST /api/jobs/risk-check`), so a due date crossing its grace period raises the alert without waiting for new data.
+- **Outstanding principal** is the principal minus matched repayments, floored at zero, and is labelled an estimate: interest is not modelled.
+- **Demo.** Import `data/samples/loan-repayments.csv` (synthetic repayment notifications in the dataset's email-export format) to see schedule rows turn paid and partial, the outstanding estimate drop, and previously missed alerts auto-resolve.
+
 ## Other features
 
-- **Transaction categorisation** by business activity from the narration (sales receipts, export proceeds, supplier payments, logistics, fuel and energy, bank fees, rent and utilities, services, inventory), shown in the register, filterable, and in the CSV export.
+- **Transaction categorisation** by business activity from the narration (sales receipts, export proceeds, supplier payments, logistics, fuel and energy, bank fees, rent and utilities, services, inventory, loan repayments), shown in the register, filterable, and in the CSV export.
 - **Counterparty analysis** page: totals in and out, share of outflows, companies involved, last seen; links to the register.
 - **Cash flow forecast** on each company: the trailing-average daily net projected 14 days with a one-standard-deviation band and the projected floor-breach date. Labelled as a projection.
 - **Notifications**: in-app for alerts raised, imports completed and reports ready (bell and Notifications page); email for high-severity alerts through Resend when `RESEND_API_KEY` and `ALERT_EMAIL_FROM` are set.
 - **Officer tooling**: invite users (temporary password shown once), create and edit companies and their rule settings, add bank accounts, filter and search the audit log.
+- **Scheduled re-evaluation**: the Worker has a cron trigger (02:00 UTC nightly, `wrangler.jsonc` → `triggers.crons`) whose handler in `worker.ts` calls `POST /api/jobs/risk-check` with the inbox secret. It re-runs every rule for every company, so calendar-driven conditions (a loan instalment crossing its grace period, a forecast floor breach) raise alerts without waiting for an import. Run it by hand with `curl -X POST <url>/api/jobs/risk-check -H "Authorization: Bearer $INBOX_WEBHOOK_SECRET"`. The demo account is on the Workers Free plan, which caps cron triggers at five per account and that quota is already used by other Workers, so the trigger is declared but not registered there; `.github/workflows/nightly-risk-check.yml` calls the same endpoint nightly from GitHub Actions instead (set `vars.APP_URL` and `secrets.INBOX_WEBHOOK_SECRET` on the repository).
+- **Direct email delivery**: the same `worker.ts` exports an `email` handler for Cloudflare Email Routing. Add a domain to the Cloudflare account, create a routing rule that sends an address such as `alerts@yourdomain` to the `ark-sentinel` Worker, and every bank notification that lands there is imported immediately through the same idempotent pipeline (no polling, no third party). Without a domain the handler is inert; the webhook below covers forwarders.
 - **Automated inbox**: `POST /api/ingest/email` with `Authorization: Bearer INBOX_WEBHOOK_SECRET` accepts a raw email, an mbox batch or `{ fileName, content }`, and runs the same idempotent import as an upload. Works with Cloudflare Email Routing, a mail rule through Zapier or Make, or a scheduled IMAP poller; the dataset’s `.example` domains cannot be used live.
 - **Exports**: transactions CSV (current filters) and a portfolio summary CSV (per-company positions, flows, alerts).
 

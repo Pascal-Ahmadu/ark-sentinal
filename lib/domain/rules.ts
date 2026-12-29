@@ -7,7 +7,8 @@
 
 import type { LedgerEntry } from './ledger';
 import { dateRange, watDate } from './ledger';
-import { DEFAULT_RULE_SETTINGS, type AlertCandidate, type AlertRule, type BankAccount, type Company, type Kobo, type RuleSettings, type Transaction } from './types';
+import { loanSchedule } from './loans';
+import { DEFAULT_RULE_SETTINGS, type AlertCandidate, type AlertRule, type BankAccount, type Company, type Kobo, type RuleSettings, type Transaction, type LoanFacility } from './types';
 
 export { DEFAULT_RULE_SETTINGS };
 export type { RuleSettings };
@@ -15,6 +16,8 @@ export type { RuleSettings };
 export interface CompanyLedger {
   company: Company;
   accounts: { account: BankAccount; entries: LedgerEntry[] }[];
+  /** Loan facilities to monitor; absent when the caller has none to offer. */
+  loans?: LoanFacility[];
 }
 
 /** The company's overrides on top of the defaults, with nonsense values clamped. */
@@ -329,8 +332,52 @@ export function behaviourDeviation(ledger: CompanyLedger, settings = DEFAULT_RUL
   return out;
 }
 
-/** Every rule, in the order alerts are listed. Settings come from the company unless overridden. */
-export function evaluateRules(ledger: CompanyLedger, settings: RuleSettings = effectiveSettings(ledger.company)): AlertCandidate[] {
+/**
+ * One alert per instalment that passed its grace period with nothing paid,
+ * judged as of the date the caller supplies (the application layer passes the
+ * injected clock's date, so the domain stays pure). Fingerprints are built
+ * from the company, the loan and the due date, so two facilities due on the
+ * same day never collide, re-running the rules after every import or nightly
+ * is idempotent, and a later matched repayment removes the candidate, which
+ * lets the app layer auto-resolve the alert. Severity is medium for a single
+ * miss and high from the second consecutive miss on.
+ */
+export function repaymentMissed(ledger: CompanyLedger, asOf: string): AlertCandidate[] {
+  const { company, loans } = ledger;
+  if (!loans || loans.length === 0) return [];
+  const txns = allTransactions(ledger);
+  const out: AlertCandidate[] = [];
+  for (const loan of loans) {
+    const schedule = loanSchedule(loan, txns, asOf, loans);
+    let run = 0;
+    for (const x of schedule.instalments) {
+      if (x.status !== 'missed') {
+        run = 0;
+        continue;
+      }
+      run++;
+      out.push({
+        companyId: company.id,
+        accountId: null,
+        rule: 'repayment_missed',
+        severity: run >= 2 ? 'high' : 'medium',
+        message: `Instalment ${x.n} of ${naira(loan.instalmentKobo)} to ${loan.lender} (ref ${loan.reference}) was due ${x.dueDate}; no matching repayment was detected within ${loan.graceDays} grace days.`,
+        data: { loanId: loan.id, lender: loan.lender, reference: loan.reference, dueDate: x.dueDate, instalment: x.n, instalmentKobo: loan.instalmentKobo, paidKobo: x.paidKobo, graceDays: loan.graceDays, consecutiveMissed: run, asOf },
+        transactionIds: x.refs,
+        fingerprint: `repayment_missed:${company.id}:${loan.id}:${x.dueDate}`,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Every rule, in the order alerts are listed. Settings come from the company
+ * unless overridden. The repayment rule needs to know what day it is, so it
+ * only runs when the caller passes `asOf` (YYYY-MM-DD); existing callers
+ * without it are unaffected.
+ */
+export function evaluateRules(ledger: CompanyLedger, settings: RuleSettings = effectiveSettings(ledger.company), asOf?: string): AlertCandidate[] {
   return [
     ...largeOutgoingTransfers(ledger),
     ...lowLiquidityEpisodes(ledger),
@@ -340,6 +387,7 @@ export function evaluateRules(ledger: CompanyLedger, settings: RuleSettings = ef
     ...outflowSpike(ledger, settings),
     ...unusualFrequency(ledger, settings),
     ...behaviourDeviation(ledger, settings),
+    ...(asOf ? repaymentMissed(ledger, asOf) : []),
   ];
 }
 
@@ -352,4 +400,5 @@ export const RULE_LABEL: Record<AlertRule, string> = {
   outflow_spike: 'Outflow spike',
   unusual_frequency: 'Unusual transaction frequency',
   behaviour_deviation: 'Deviation from usual behaviour',
+  repayment_missed: 'Missed loan repayment',
 };

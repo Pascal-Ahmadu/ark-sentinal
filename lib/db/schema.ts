@@ -67,6 +67,78 @@ export const accounts = sqliteTable(
   (t) => [index('accounts_company_idx').on(t.companyId), uniqueIndex('accounts_bank_suffix_uq').on(t.bank, t.accountSuffix)],
 );
 
+export const loanFacilities = sqliteTable(
+  'loan_facilities',
+  {
+    id: text('id').primaryKey(),
+    companyId: text('company_id').notNull(),
+    lender: text('lender').notNull(),
+    reference: text('reference').notNull(),
+    principalKobo: integer('principal_kobo').notNull(),
+    instalmentKobo: integer('instalment_kobo').notNull(),
+    frequency: text('frequency', { enum: ['weekly', 'monthly', 'quarterly'] }).notNull(),
+    firstDueDate: text('first_due_date').notNull(),
+    instalments: integer('instalments').notNull(),
+    graceDays: integer('grace_days').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('loans_company_idx').on(t.companyId)],
+);
+
+export const statements = sqliteTable(
+  'statements',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    companyId: text('company_id').notNull(),
+    fileName: text('file_name').notNull(),
+    contentHash: text('content_hash').notNull(),
+    uploadedBy: text('uploaded_by').notNull(),
+    createdAt: text('created_at').notNull(),
+    periodFrom: text('period_from'),
+    periodTo: text('period_to'),
+    linesRead: integer('lines_read').notNull(),
+    matched: integer('matched').notNull(),
+    mismatched: integer('mismatched').notNull(),
+    statementOnly: integer('statement_only').notNull(),
+    ledgerOnly: integer('ledger_only').notNull(),
+    issues: text('issues', { mode: 'json' }).$type<string[]>().notNull(),
+    missingTransactionIds: text('missing_transaction_ids', { mode: 'json' }).$type<string[]>().notNull(),
+    statementOpeningKobo: integer('statement_opening_kobo'),
+    statementClosingKobo: integer('statement_closing_kobo'),
+    ledgerOpeningKobo: integer('ledger_opening_kobo').notNull(),
+    ledgerClosingKobo: integer('ledger_closing_kobo').notNull(),
+    differenceKobo: integer('difference_kobo'),
+  },
+  (t) => [
+    // The duplicate-rejection policy at the database: the same file bytes for the same account are stored once.
+    uniqueIndex('statements_account_hash_uq').on(t.accountId, t.contentHash),
+    index('statements_account_idx').on(t.accountId),
+    index('statements_company_idx').on(t.companyId),
+    index('statements_created_idx').on(t.createdAt),
+  ],
+);
+
+export const statementLines = sqliteTable(
+  'statement_lines',
+  {
+    id: text('id').primaryKey(),
+    statementId: text('statement_id').notNull(),
+    line: integer('line').notNull(),
+    date: text('date').notNull(),
+    description: text('description').notNull(),
+    reference: text('reference').notNull(),
+    direction: text('direction', { enum: ['credit', 'debit'] }).notNull(),
+    amountKobo: integer('amount_kobo').notNull(),
+    balanceKobo: integer('balance_kobo'),
+    status: text('status', { enum: ['matched', 'mismatched', 'statement_only'] }).notNull(),
+    matchedTransactionId: text('matched_transaction_id'),
+    ledgerAmountKobo: integer('ledger_amount_kobo'),
+    ledgerDirection: text('ledger_direction', { enum: ['credit', 'debit'] }),
+  },
+  (t) => [index('statement_lines_statement_idx').on(t.statementId), index('statement_lines_txn_idx').on(t.matchedTransactionId)],
+);
+
 export const importRuns = sqliteTable(
   'import_runs',
   {
@@ -162,7 +234,7 @@ export const alerts = sqliteTable(
     id: text('id').primaryKey(),
     companyId: text('company_id').notNull(),
     accountId: text('account_id'),
-    rule: text('rule', { enum: ['low_liquidity', 'large_outgoing_transfer', 'persistent_negative_cash_flow', 'counterparty_concentration', 'inflow_drop', 'outflow_spike', 'unusual_frequency', 'behaviour_deviation'] }).notNull(),
+    rule: text('rule', { enum: ['low_liquidity', 'large_outgoing_transfer', 'persistent_negative_cash_flow', 'counterparty_concentration', 'inflow_drop', 'outflow_spike', 'unusual_frequency', 'behaviour_deviation', 'repayment_missed'] }).notNull(),
     severity: text('severity', { enum: ['low', 'medium', 'high'] }).notNull(),
     status: text('status', { enum: ['open', 'acknowledged', 'resolved'] }).notNull(),
     message: text('message').notNull(),
@@ -267,4 +339,7 @@ export const schema = {
   insights,
   notifications,
   reports,
+  loanFacilities,
+  statements,
+  statementLines,
 };

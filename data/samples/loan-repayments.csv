@@ -1,0 +1,25 @@
+Message-ID,From,To,Date,Subject,Content-Type,Body
+<lr001@synthetic.example>,Bank A Alerts <alerts@bank-a.example>,portfolio-alerts@bas-finance.example,"Sun, 27 Dec 2026 10:15:00 +0100",Bank A Debit Alert - Acct *1234,text/html,"<html><body><div>Dear Customer,<br>
+<br>
+A debit transaction has been processed on your account.<br>
+Account: ******1234<br>
+Transaction Type: DEBIT<br>
+Amount: NGN 1,500,000.00<br>
+Transaction Date: 27-Dec-2026 10:12 WAT<br>
+Narration: Loan repayment ARKWC-ALPHA to Ark Capital January instalment<br>
+Reference: LR001<br>
+<br>
+Thank you for banking with Bank A.<br>
+This is an automated message; do not reply.</div></body></html>"
+<lr002@synthetic.example>,Bank A Alerts <alerts@bank-a.example>,portfolio-alerts@bas-finance.example,"Mon, 28 Dec 2026 09:40:00 +0100",Bank A Debit Alert - Acct *1234,text/html,"<html><body><div>Dear Customer,<br>
+<br>
+A debit transaction has been processed on your account.<br>
+Account: ******1234<br>
+Transaction Type: DEBIT<br>
+Amount: NGN 700,000.00<br>
+Transaction Date: 28-Dec-2026 09:38 WAT<br>
+Narration: Loan repayment ARKWC-ALPHA to Ark Capital February part payment<br>
+Reference: LR002<br>
+<br>
+Thank you for banking with Bank A.<br>
+This is an automated message; do not reply.</div></body></html>"

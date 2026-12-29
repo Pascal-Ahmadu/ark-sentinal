@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ark-sentinel",
-  "main": ".open-next/worker.js",
+  // worker.ts wraps the OpenNext handler and adds the cron and email handlers.
+  "main": "worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -15,6 +16,8 @@
       "service": "ark-sentinel"
     }
   ],
+  // Nightly at 02:00 UTC: re-run the risk rules (see app/api/jobs/risk-check).
+  "triggers": { "crons": ["0 2 * * *"] },
   "observability": {
     "enabled": true
   },

@@ -8,11 +8,12 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { alertPack, companyPack, portfolioPack } from '@/lib/ai/context';
 import { AccessDeniedError, NotFoundError } from '@/lib/app/contract';
+import { accountLabel } from '@/lib/app/monitoring-app';
 import { readRegisterQuery } from '@/components/portal/TransactionsRegister';
 import { forecastBalance } from '@/lib/domain/forecast';
 import { runLedger } from '@/lib/domain/ledger';
 import type { Insight, Role } from '@/lib/domain/types';
-import { periodFrom, type Search } from '@/lib/utils/search-params';
+import { first, periodFrom, type Search } from '@/lib/utils/search-params';
 import { getServices } from './context';
 import { portalPaths } from './portal';
 import { requireSession } from './session';
@@ -108,4 +109,28 @@ export async function loadAlert(role: Role, id: string) {
 
 export async function userNames(store: Awaited<ReturnType<typeof getServices>>['store']): Promise<Map<string, string>> {
   return new Map((await store.users.all()).map((u) => [u.id, u.name]));
+}
+
+export async function loadStatements(role: Role, searchParams: Promise<Search>) {
+  const { session, paths, app, store } = await portal(role);
+  const sp = await searchParams;
+  const filter = { accountId: first(sp.accountId) || undefined, companyId: first(sp.companyId) || undefined };
+  const [items, users, accounts, companies] = await Promise.all([app.listStatements(session, filter), userNames(store), store.accounts.all(), store.companies.all()]);
+  const names = new Map(companies.map((c) => [c.id, c.name]));
+  // The label of an active ?companyId= / ?accountId= filter, so the view can show it as a removable chip.
+  const filterAccount = filter.accountId ? accounts.find((a) => a.id === filter.accountId) : undefined;
+  const filterLabel = filterAccount
+    ? `${accountLabel(filterAccount)} · ${names.get(filterAccount.companyId) ?? filterAccount.companyId}`
+    : filter.accountId
+      ? filter.accountId
+      : filter.companyId
+        ? (names.get(filter.companyId) ?? filter.companyId)
+        : undefined;
+  return { session, paths, sp, items, users, filterLabel, accounts: accounts.map((account) => ({ account, companyName: names.get(account.companyId) ?? account.companyId })) };
+}
+
+export async function loadStatement(role: Role, id: string) {
+  const { session, paths, app, store } = await portal(role);
+  const [view, users] = await Promise.all([orNotFound(app.getStatement(session, id)), userNames(store)]);
+  return { session, paths, view, users };
 }

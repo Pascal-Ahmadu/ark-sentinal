@@ -59,6 +59,18 @@ export const accountSchema = z.object({
   openingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date as YYYY-MM-DD.'),
 });
 
+export const loanSchema = z.object({
+  companyId: z.string().min(1),
+  lender: z.string().trim().min(2, 'Enter the lender.').max(120),
+  reference: z.string().trim().min(2, 'Enter the narration reference the bank prints on a repayment.').max(64),
+  principalKobo: z.number().int('Enter whole naira.').positive('The principal must be above zero.'),
+  instalmentKobo: z.number().int('Enter whole naira.').positive('The instalment must be above zero.'),
+  frequency: z.enum(['weekly', 'monthly', 'quarterly']),
+  firstDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date as YYYY-MM-DD.'),
+  instalments: z.number().int().min(1, 'At least one instalment.').max(360),
+  graceDays: z.number().int().min(0).max(60),
+});
+
 export const inviteSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
   name: z.string().trim().min(2, 'Enter the person’s name.').max(120),

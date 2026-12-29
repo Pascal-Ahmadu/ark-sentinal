@@ -6,6 +6,7 @@
  */
 
 import type { AccountPosition, DailyPoint, FlowMetrics } from '@/lib/domain/ledger';
+import type { LoanSchedule } from '@/lib/domain/loans';
 import type {
   Alert,
   AlertObservation,
@@ -14,6 +15,8 @@ import type {
   AuditEntry,
   BankAccount,
   BankCode,
+  BankStatement,
+  BankStatementLine,
   Company,
   Direction,
   ImportException,
@@ -21,6 +24,8 @@ import type {
   ImportRun,
   Insight,
   Kobo,
+  LoanFacility,
+  LoanFrequency,
   MonitoringReport,
   Notification,
   RawEmail,
@@ -28,8 +33,8 @@ import type {
   RuleSettings,
   Session,
   Transaction,
-  TransactionFields,
   TransactionCategory,
+  TransactionFields,
   User,
 } from '@/lib/domain/types';
 import type { ThresholdInput } from '@/lib/domain/validate';
@@ -123,8 +128,15 @@ export interface CompanySummary {
   belowFloor: boolean;
 }
 
+export interface LoanView {
+  loan: LoanFacility;
+  schedule: LoanSchedule;
+}
+
 export interface CompanyView extends CompanySummary {
   accounts: AccountView[];
+  /** Loan facilities with their derived repayment schedules. */
+  loans: LoanView[];
   series: DailyPoint[];
   recent: TransactionView[];
   alerts: Alert[];
@@ -168,6 +180,33 @@ export interface ImportReport {
   alertsRaised: number;
 }
 
+export interface StatementUploadInput {
+  accountId: string;
+  fileName: string;
+  content: string;
+}
+
+export interface StatementFilter {
+  accountId?: string;
+  companyId?: string;
+}
+
+export interface StatementListItem {
+  statement: BankStatement;
+  account: BankAccount;
+  companyName: string;
+}
+
+export interface StatementView {
+  statement: BankStatement;
+  account: BankAccount;
+  company: Company;
+  /** Parsed lines with their match results, in file order. */
+  lines: BankStatementLine[];
+  /** Register transactions in the statement period absent from the statement, in posting order. */
+  missing: TransactionView[];
+}
+
 export interface AlertFilter {
   companyId?: string;
   status?: AlertStatus;
@@ -202,6 +241,18 @@ export interface AccountInput {
   accountSuffix: string;
   openingBalanceKobo: Kobo;
   openingDate: string;
+}
+
+export interface LoanInput {
+  companyId: string;
+  lender: string;
+  reference: string;
+  principalKobo: Kobo;
+  instalmentKobo: Kobo;
+  frequency: LoanFrequency;
+  firstDueDate: string;
+  instalments: number;
+  graceDays: number;
 }
 
 export interface InviteInput {
@@ -275,6 +326,18 @@ export interface MonitoringApp {
   listTransactions(session: Session, filter?: TransactionFilter): Promise<TransactionView[]>;
   getTransaction(session: Session, id: string): Promise<TransactionDetail>;
 
+  /**
+   * Parses a bank statement CSV for one account, reconciles it against the
+   * posted register, and stores the result. Officers only. Re-uploading the
+   * same file bytes for the same account is rejected as a duplicate (a stored
+   * statement is audit evidence); a corrected file creates a new statement.
+   * The result snapshots the register at upload time.
+   */
+  importStatement(session: Session, input: StatementUploadInput): Promise<StatementView>;
+  /** Stored statements, newest first. Officers and managers; company users see none. */
+  listStatements(session: Session, filter?: StatementFilter): Promise<StatementListItem[]>;
+  getStatement(session: Session, id: string): Promise<StatementView>;
+
   listAlerts(session: Session, filter?: AlertFilter): Promise<Alert[]>;
   getAlert(session: Session, id: string): Promise<AlertView>;
   acknowledgeAlert(session: Session, id: string): Promise<Alert>;
@@ -290,6 +353,8 @@ export interface MonitoringApp {
   createCompany(session: Session, input: CompanyInput): Promise<Company>;
   updateCompany(session: Session, companyId: string, input: CompanyInput): Promise<Company>;
   addAccount(session: Session, input: AccountInput): Promise<BankAccount>;
+  /** Registers a loan facility to monitor and re-runs the company's rules. */
+  addLoan(session: Session, input: LoanInput): Promise<LoanFacility>;
   listUsers(session: Session): Promise<User[]>;
   inviteUser(session: Session, input: InviteInput): Promise<InviteResult>;
 

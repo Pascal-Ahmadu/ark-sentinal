@@ -5,21 +5,7 @@
  * a concrete adapter.
  */
 
-import type {
-  Alert,
-  AlertObservation,
-  AuditEntry,
-  BankAccount,
-  Company,
-  ImportException,
-  ImportRun,
-  Insight,
-  MonitoringReport,
-  Notification,
-  RawEmail,
-  Transaction,
-  User,
-} from '@/lib/domain/types';
+import type { Alert, AlertObservation, AuditEntry, BankAccount, BankStatement, BankStatementLine, Company, ImportException, ImportRun, Insight, LoanFacility, MonitoringReport, Notification, RawEmail, Transaction, User } from '@/lib/domain/types';
 
 /** Injected time source so rules and audit stamps are deterministic in tests. */
 export interface Clock {
@@ -87,4 +73,7 @@ export interface Store {
   insights: Table<Insight>;
   notifications: Table<Notification>;
   reports: Table<MonitoringReport>;
+  loans: Table<LoanFacility>;
+  statements: Table<BankStatement>;
+  statementLines: Table<BankStatementLine>;
 }

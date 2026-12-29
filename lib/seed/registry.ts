@@ -4,7 +4,7 @@
  * inferred. Amounts are naira here and converted to kobo when seeded.
  */
 
-import type { BankAccount, Company, Role } from '@/lib/domain/types';
+import type { BankAccount, Company, LoanFacility, Role } from '@/lib/domain/types';
 
 export interface RegistryCompany {
   company: Company;
@@ -38,6 +38,17 @@ export const REGISTRY: RegistryCompany[] = [
     },
     accounts: [{ id: 'acct-horizon-b-5678', companyId: 'co-horizon', bank: 'bank_b', accountSuffix: '5678', openingBalanceKobo: naira(15_000_000), openingDate: OPENING_DATE }],
   },
+];
+
+/**
+ * Synthetic loan facilities so repayment monitoring has something to show.
+ * The dataset carries no repayment narrations: Alpha's first instalment is
+ * due after the data ends (upcoming); Horizon's fell on 21 Dec with two grace
+ * days and nothing was paid, so it shows as missed from 24 Dec onwards.
+ */
+export const LOANS: LoanFacility[] = [
+  { id: 'loan-alpha-wc', companyId: 'co-alpha', lender: 'Ark Capital', reference: 'ARKWC-ALPHA', principalKobo: naira(18_000_000), instalmentKobo: naira(1_500_000), frequency: 'monthly', firstDueDate: '2027-01-15', instalments: 12, graceDays: 5, createdAt: '2026-12-21T00:00:00.000Z' },
+  { id: 'loan-horizon-tf', companyId: 'co-horizon', lender: 'Ark Capital', reference: 'ARKTF-HZN', principalKobo: naira(24_000_000), instalmentKobo: naira(2_000_000), frequency: 'monthly', firstDueDate: '2026-12-21', instalments: 12, graceDays: 2, createdAt: '2026-12-21T00:00:00.000Z' },
 ];
 
 export interface DemoUser {

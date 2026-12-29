@@ -97,5 +97,8 @@ export function createDrizzleStore(db: SqliteDb): Store {
     insights: new DrizzleTable(db, schema.insights),
     notifications: new DrizzleTable(db, schema.notifications),
     reports: new DrizzleTable(db, schema.reports),
+    loans: new DrizzleTable(db, schema.loanFacilities),
+    statements: new DrizzleTable(db, schema.statements),
+    statementLines: new DrizzleTable(db, schema.statementLines),
   };
 }

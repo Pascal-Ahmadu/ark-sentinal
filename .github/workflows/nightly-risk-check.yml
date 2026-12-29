@@ -1,0 +1,31 @@
+# Nightly re-evaluation of the risk rules on the live deployment.
+#
+# The Worker carries its own cron trigger (wrangler.jsonc → triggers.crons),
+# but a Cloudflare account on the Workers Free plan allows five cron triggers
+# in total, and this account's are taken by other Workers. This job calls the
+# same endpoint the cron would, so calendar-driven alerts (a loan instalment
+# passing its grace period, a forecast floor breach) still fire every night.
+#
+# Repository settings needed:
+#   secrets.INBOX_WEBHOOK_SECRET  the Worker's INBOX_WEBHOOK_SECRET
+#   vars.APP_URL                  e.g. https://ark-sentinel.carm-portal.workers.dev
+name: Nightly risk check
+
+on:
+  schedule:
+    - cron: '15 2 * * *' # 02:15 UTC, 03:15 WAT
+  workflow_dispatch:
+
+jobs:
+  risk-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the rules for every company
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          SECRET: ${{ secrets.INBOX_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$APP_URL" || { echo "vars.APP_URL is not set"; exit 1; }
+          test -n "$SECRET" || { echo "secrets.INBOX_WEBHOOK_SECRET is not set"; exit 1; }
+          curl --fail --silent --show-error --max-time 120 -X POST "$APP_URL/api/jobs/risk-check" -H "Authorization: Bearer $SECRET"

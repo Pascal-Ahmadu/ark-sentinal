@@ -162,6 +162,86 @@ export interface ImportException {
 
 export type ExceptionStatus = 'open' | 'posted' | 'dismissed';
 
+export type LoanFrequency = 'weekly' | 'monthly' | 'quarterly';
+
+/**
+ * A loan facility whose repayments are monitored against the register. The
+ * lender's reference is what the bank narration carries when an instalment
+ * is paid; the schedule itself is derived (see lib/domain/loans.ts).
+ */
+export interface LoanFacility {
+  id: string;
+  companyId: string;
+  lender: string;
+  /** Narration keyword that identifies a repayment, e.g. "ARKWC-ALPHA". */
+  reference: string;
+  principalKobo: Kobo;
+  instalmentKobo: Kobo;
+  frequency: LoanFrequency;
+  /** YYYY-MM-DD of the first instalment. */
+  firstDueDate: string;
+  /** Number of instalments in the schedule. */
+  instalments: number;
+  /** Days after the due date before an instalment counts as missed. */
+  graceDays: number;
+  createdAt: string;
+}
+
+export type StatementLineStatus = 'matched' | 'mismatched' | 'statement_only';
+
+/**
+ * One uploaded bank statement with its stored reconciliation summary. The
+ * per-line results live in BankStatementLine rows. A statement snapshots the
+ * register at upload time: a later email import does not rewrite it.
+ */
+export interface BankStatement {
+  id: string;
+  accountId: string;
+  /** Denormalised from the account so visibility filters need no join. */
+  companyId: string;
+  fileName: string;
+  /** SHA-256 of the raw file text; the duplicate-rejection key per account. */
+  contentHash: string;
+  uploadedBy: string;
+  createdAt: string;
+  periodFrom: string | null;
+  periodTo: string | null;
+  linesRead: number;
+  matched: number;
+  mismatched: number;
+  statementOnly: number;
+  ledgerOnly: number;
+  /** Parse issues (unreadable rows), kept so coverage is visible. */
+  issues: string[];
+  /** Register transactions in the period absent from the statement. */
+  missingTransactionIds: string[];
+  statementOpeningKobo: Kobo | null;
+  statementClosingKobo: Kobo | null;
+  ledgerOpeningKobo: Kobo;
+  ledgerClosingKobo: Kobo;
+  differenceKobo: Kobo | null;
+}
+
+/** One parsed statement line with its match result. */
+export interface BankStatementLine {
+  id: string;
+  statementId: string;
+  /** 1-based line number in the file (header excluded). */
+  line: number;
+  /** YYYY-MM-DD */
+  date: string;
+  description: string;
+  reference: string;
+  direction: Direction;
+  amountKobo: Kobo;
+  balanceKobo: Kobo | null;
+  status: StatementLineStatus;
+  matchedTransactionId: string | null;
+  /** The register side, set only for status 'mismatched' so the row can show both figures. */
+  ledgerAmountKobo: Kobo | null;
+  ledgerDirection: Direction | null;
+}
+
 /** The bank-stated fields of a transaction, as extracted or as corrected by an officer. */
 export type TransactionFields = Pick<Transaction, 'bank' | 'accountSuffix' | 'reference' | 'direction' | 'amountKobo' | 'occurredAt' | 'description' | 'counterparty' | 'reportedBalanceKobo'>;
 
@@ -177,7 +257,8 @@ export type AlertRule =
   | 'inflow_drop'
   | 'outflow_spike'
   | 'unusual_frequency'
-  | 'behaviour_deviation';
+  | 'behaviour_deviation'
+  | 'repayment_missed';
 
 export const ALERT_RULES: readonly AlertRule[] = [
   'low_liquidity',
@@ -188,6 +269,7 @@ export const ALERT_RULES: readonly AlertRule[] = [
   'outflow_spike',
   'unusual_frequency',
   'behaviour_deviation',
+  'repayment_missed',
 ];
 
 /**
@@ -239,6 +321,7 @@ export type TransactionCategory =
   | 'bank_fees'
   | 'rent_utilities'
   | 'services'
+  | 'loan_repayment'
   | 'other';
 
 /** An AI-generated insight stored with the data it was based on. */

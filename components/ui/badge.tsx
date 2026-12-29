@@ -32,6 +32,7 @@ export const toneFor = {
   severity: { low: 'neutral', medium: 'warning', high: 'error' } as const,
   direction: { credit: 'success', debit: 'neutral' } as const,
   importStatus: { completed: 'success', failed: 'error' } as const,
+  statementLine: { matched: 'success', mismatched: 'warning', statement_only: 'error' } as const,
   reason: {
     duplicate: 'info',
     not_a_transaction: 'neutral',

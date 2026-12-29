@@ -26,6 +26,26 @@ export async function importAction(_prev: ActionState, formData: FormData): Prom
   redirect(`/officer/imports/${runId}`);
 }
 
+/** Reads an uploaded bank statement CSV, reconciles it against the register, and lands on the statement. */
+export async function importStatementAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await requireSession('officer');
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: 'Choose a .csv bank statement to reconcile.', fieldErrors: { file: 'Choose a file.' } };
+  if (file.size > MAX_IMPORT_BYTES) return { ok: false, message: `The file is larger than ${MAX_IMPORT_BYTES / 1024 / 1024} MB.`, fieldErrors: { file: 'File too large.' } };
+  const accountId = str(formData, 'accountId');
+  if (!accountId) return { ok: false, message: 'Choose the account this statement belongs to.', fieldErrors: { accountId: 'Choose the account this statement belongs to.' } };
+  let statementId: string;
+  try {
+    const { app } = await getServices();
+    const view = await app.importStatement(session, { accountId, fileName: file.name, content: await file.text() });
+    statementId = view.statement.id;
+  } catch (error) {
+    return stateFromError(error);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/officer/statements/${statementId}`);
+}
+
 export async function updateThresholdsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireSession('officer');
   const values = formValues(formData, ['companyId', 'liquidityFloor', 'largeTransferThreshold']);

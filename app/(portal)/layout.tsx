@@ -25,6 +25,7 @@ const NAV: Record<Role, NavItem[]> = {
       ],
     },
     { href: '/officer/imports', label: 'Imports' },
+    { href: '/officer/statements', label: 'Statements' },
     { href: '/officer/alerts', label: 'Alerts' },
     { href: '/officer/reports', label: 'Reports' },
     { href: '/officer/audit', label: 'Audit log' },
@@ -32,6 +33,7 @@ const NAV: Record<Role, NavItem[]> = {
   manager: [
     { href: '/manager', label: 'Portfolio', exact: true },
     { href: '/manager/companies', label: 'Companies' },
+    { href: '/manager/statements', label: 'Statements' },
     {
       href: '/manager/transactions',
       label: 'Transactions',

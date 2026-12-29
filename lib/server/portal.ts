@@ -19,6 +19,8 @@ export interface PortalPaths {
   alert: (id: string) => string;
   imports: string;
   importRun: (id: string) => string;
+  statements: string;
+  statement: (id: string) => string;
   audit: string;
 }
 
@@ -37,6 +39,9 @@ export function portalPaths(role: Role): PortalPaths {
     alert: (id) => `${home}/alerts/${id}`,
     imports: `${home}/imports`,
     importRun: (id) => `${home}/imports/${id}`,
+    // Every role gets the path strings (like imports); only officer and manager get the pages.
+    statements: `${home}/statements`,
+    statement: (id) => `${home}/statements/${id}`,
     audit: `${home}/audit`,
   };
 }

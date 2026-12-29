@@ -15,6 +15,7 @@ import type { PortalPaths } from '@/lib/server/portal';
 import { queryString } from '@/lib/utils/search-params';
 import { CashFlowChart } from './CashFlowChart';
 import { AddAccountModal, EditCompanyModal } from './CompanyForms';
+import { LoansCard } from './LoansCard';
 import { ForecastCard } from './ForecastCard';
 import { InsightPanel } from './InsightPanel';
 import { PageHeader } from './PageHeader';
@@ -66,7 +67,15 @@ export function CompanyProfile({ view, period, paths, forecast, insight, aiConfi
       </Container>
       <Container>
         <Card>
-          <CardHeader title="Bank accounts" description="The estimate is computed from the opening balance and posted transactions. A reported balance is what the bank stated in its latest notification; the two are never merged." />
+          <CardHeader title="Bank accounts" description="The estimate is computed from the opening balance and posted transactions. A reported balance is what the bank stated in its latest notification; the two are never merged." action={
+            paths.role !== 'company' ? (
+              <>
+                <Link href={`${paths.statements}?companyId=${company.id}`} className="text-sm font-semibold text-brand-700 hover:underline">
+                  Bank statements
+                </Link>
+              </>
+            ) : undefined
+          } />
           <Table>
             <THead>
               <tr>
@@ -123,6 +132,9 @@ export function CompanyProfile({ view, period, paths, forecast, insight, aiConfi
             </TBody>
           </Table>
         </Card>
+      </Container>
+      <Container>
+        <LoansCard companyId={company.id} loans={view.loans} canEdit={paths.role === 'officer'} transactionHref={paths.transaction} />
       </Container>
       <Container>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

@@ -58,6 +58,7 @@ export const RULE_LABEL: Record<AlertRule, string> = {
   outflow_spike: 'Outflow spike',
   unusual_frequency: 'Unusual transaction frequency',
   behaviour_deviation: 'Deviation from usual behaviour',
+  repayment_missed: 'Missed loan repayment',
 };
 
 export const RULE_DESCRIPTION: Record<AlertRule, string> = {
@@ -69,6 +70,7 @@ export const RULE_DESCRIPTION: Record<AlertRule, string> = {
   outflow_spike: 'Outflows over a window were a multiple of the window before it.',
   unusual_frequency: 'A day carried far more transactions than the company’s usual daily count.',
   behaviour_deviation: 'A debit was far larger than the company’s historical debits, though under the hard threshold.',
+  repayment_missed: 'A loan instalment passed its due date and grace period with no matching repayment debit in the register.',
 };
 
 export const REASON_LABEL: Record<ExceptionReason, string> = {

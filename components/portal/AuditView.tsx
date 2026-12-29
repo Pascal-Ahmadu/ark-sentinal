@@ -16,6 +16,8 @@ const PAGE_SIZE = 25;
 const ACTION_GROUPS = [
   { value: 'import', label: 'Imports' },
   { value: 'exception', label: 'Set-aside emails' },
+  { value: 'loan', label: 'Loan facilities' },
+  { value: 'statement', label: 'Statements' },
   { value: 'alert', label: 'Alerts' },
   { value: 'company', label: 'Companies' },
   { value: 'account', label: 'Accounts' },

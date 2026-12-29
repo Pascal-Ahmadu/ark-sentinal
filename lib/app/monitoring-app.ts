@@ -12,6 +12,8 @@ import type { EmailMessage } from '@/lib/domain/email/message';
 import { headerDateToIso, sha256Hex } from '@/lib/domain/email/message';
 import { categorise } from '@/lib/domain/categorise';
 import { extractTransaction } from '@/lib/domain/extract';
+import { loanSchedule } from '@/lib/domain/loans';
+import { parseStatementCsv, reconcileStatement } from '@/lib/domain/reconcile';
 import {
   accountPosition,
   addFlows,
@@ -22,11 +24,12 @@ import {
   mergeDailySeries,
   orderTransactions,
   runLedger,
+  watDate,
   type LedgerEntry,
 } from '@/lib/domain/ledger';
 import { effectiveSettings, evaluateRules, type CompanyLedger } from '@/lib/domain/rules';
-import { BANK_LABEL, type Alert, type AlertCandidate, type AlertObservation, type AuditEntry, type BankAccount, type Company, type ImportException, type ImportFormat, type ImportRun, type Notification, type RawEmail, type Session, type Transaction, type User } from '@/lib/domain/types';
-import { accountSchema, companySchema, exceptionDismissSchema, inviteSchema, issueMessages, observationSchema, thresholdSchema, transactionCandidateSchema, type ThresholdInput } from '@/lib/domain/validate';
+import { BANK_LABEL, type Alert, type AlertCandidate, type AlertObservation, type AuditEntry, type BankAccount, type BankStatement, type Company, type ImportException, type ImportFormat, type ImportRun, type Notification, type RawEmail, type Session, type Transaction, type User } from '@/lib/domain/types';
+import { accountSchema, companySchema, exceptionDismissSchema, inviteSchema, issueMessages, loanSchema, observationSchema, thresholdSchema, transactionCandidateSchema, type ThresholdInput } from '@/lib/domain/validate';
 import {
   AccessDeniedError,
   AppError,
@@ -41,6 +44,7 @@ import {
   type MonitoringApp,
   type Period,
   type RiskCheckResult,
+  type StatementView,
   type TransactionView,
 } from './contract';
 import type { Clock, IdGenerator, Store } from './ports';
@@ -97,11 +101,11 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
   // ---------- ledgers and views ----------
 
   const companyLedger = async (company: Company): Promise<CompanyLedger> => {
-    const accounts = await store.accounts.where({ companyId: company.id });
+    const [accounts, loans] = await Promise.all([store.accounts.where({ companyId: company.id }), store.loans.where({ companyId: company.id })]);
     const withEntries = await Promise.all(
       accounts.map(async (account) => ({ account, entries: runLedger(account, await store.transactions.where({ accountId: account.id })) })),
     );
-    return { company, accounts: withEntries };
+    return { company, accounts: withEntries, loans };
   };
 
   const toView = (t: Transaction, companies: Map<string, Company>, accounts: Map<string, BankAccount>, subjects: Map<string, string>): TransactionView => ({
@@ -168,7 +172,8 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
 
   const syncCompanyAlerts = async (session: Session | null, company: Company, importRunId: string | null = null): Promise<{ raised: number; autoResolved: number }> => {
     const ledger = await companyLedger(company);
-    const candidates = evaluateRules(ledger, effectiveSettings(company));
+    // The repayment rule needs the calendar date; it comes from the injected clock so the domain stays pure.
+    const candidates = evaluateRules(ledger, effectiveSettings(company), watDate(clock.now()));
     const existing = await store.alerts.where({ companyId: company.id });
     const byFingerprint = new Map(existing.map((a) => [a.fingerprint, a]));
     let raised = 0;
@@ -285,6 +290,27 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
         return { exception, email: emails.get(exception.emailId) ?? null, companyName: account ? (companies.get(account.companyId)?.name ?? null) : null };
       }),
     );
+  };
+
+  // ---------- bank statements ----------
+
+  /**
+   * Builds the full view of one stored statement: its account and company,
+   * the per-line match results in file order, and the register transactions
+   * the statement missed, resolved to views in posting order.
+   */
+  const buildStatementView = async (statement: BankStatement): Promise<StatementView> => {
+    const [account, company, lines] = await Promise.all([store.accounts.get(statement.accountId), store.companies.get(statement.companyId), store.statementLines.where({ statementId: statement.id })]);
+    if (!account || !company) throw new NotFoundError('Statement', statement.id);
+    const missingTxns = await store.transactions.getMany(statement.missingTransactionIds);
+    const [{ companies, accounts }, subjects] = await Promise.all([lookups(), subjectsFor(missingTxns)]);
+    return {
+      statement,
+      account,
+      company,
+      lines: [...lines].sort((a, b) => a.line - b.line),
+      missing: orderTransactions(missingTxns).map((t) => toView(t, companies, accounts, subjects)),
+    };
   };
 
   async function importNotifications(session: Session, input: ImportInput): Promise<ImportReport> {
@@ -513,8 +539,12 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
       const summary = summarise(ledger, alerts, period);
       const txns = ledger.accounts.flatMap((a) => a.entries.map((e) => e.transaction));
       const series = mergeDailySeries(ledger.accounts.map(({ account, entries }) => dailySeries(account.openingBalanceKobo, account.openingDate, entries, period?.to)));
+      // The schedule is judged against the clock's date, the same asOf the repayment rule uses.
+      const asOf = watDate(clock.now());
+      const loans = ledger.loans ?? [];
       return {
         ...summary,
+        loans: loans.map((loan) => ({ loan, schedule: loanSchedule(loan, txns, asOf, loans) })),
         accounts: ledger.accounts.map(({ account, entries }) => ({
           account,
           position: accountPosition(account, entries),
@@ -573,6 +603,111 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
       const entries = runLedger(account, await store.transactions.where({ accountId: account.id }));
       const entry = entries.find((e: LedgerEntry) => e.transaction.id === id);
       return { transaction, company, account, email, importRun, balanceAfterKobo: entry?.balanceAfterKobo ?? account.openingBalanceKobo, mismatch: entry?.mismatch ?? false };
+    },
+
+    async importStatement(session, input) {
+      requireOfficer(session);
+      if (!input.fileName.toLowerCase().endsWith('.csv')) throw new ValidationError(['file: Upload a .csv bank statement.']);
+      if (input.content.length === 0) throw new ValidationError(['file: The file is empty.']);
+      if (input.content.length > MAX_IMPORT_BYTES) throw new ValidationError([`file: The file is larger than ${MAX_IMPORT_BYTES / 1024 / 1024} MB.`]);
+      const account = await store.accounts.get(input.accountId);
+      if (!account) throw new NotFoundError('Account', input.accountId);
+      const contentHash = await sha256Hex(input.content);
+      // Duplicate policy: the same file bytes for the same account are rejected, because a stored
+      // statement is audit evidence and replacing it would orphan its audit entry. A corrected file
+      // (different bytes) creates a new statement. The unique index statements_account_hash_uq backs
+      // this check under concurrent uploads; a lost race surfaces as the insert's constraint error.
+      const [dup] = await store.statements.where({ accountId: account.id, contentHash });
+      if (dup) throw new ValidationError([`file: This exact file was already reconciled for this account as statement ${dup.id}; open that statement instead.`]);
+      const { lines, issues } = parseStatementCsv(input.content);
+      if (lines.length === 0) throw new ValidationError(issues.length ? issues.map((i) => `file: ${i}`) : ['file: No statement lines were found.']);
+      const entries = runLedger(account, await store.transactions.where({ accountId: account.id }));
+      const result = reconcileStatement(lines, entries, account.openingBalanceKobo);
+      // One insert per row through the Table port, like the email loop: a statement is a few
+      // hundred lines at most. The line rows go in first and the statements row last, so a crash
+      // mid-loop leaves only orphan lines (never read: every line query goes through a statement
+      // id) and re-uploading the same file still passes the duplicate check above.
+      const statementId = ids.next('stm');
+      const matchedByLine = new Map(result.matched.map((m) => [m.line.line, m]));
+      const mismatchedByLine = new Map(result.mismatched.map((m) => [m.line.line, m]));
+      for (const line of lines) {
+        const hit = matchedByLine.get(line.line);
+        const miss = mismatchedByLine.get(line.line);
+        await store.statementLines.insert({
+          id: ids.next('stl'),
+          statementId,
+          line: line.line,
+          date: line.date,
+          description: line.description,
+          reference: line.reference,
+          direction: line.direction,
+          amountKobo: line.amountKobo,
+          balanceKobo: line.balanceKobo,
+          status: hit ? 'matched' : miss ? 'mismatched' : 'statement_only',
+          matchedTransactionId: hit?.transactionId ?? miss?.transactionId ?? null,
+          ledgerAmountKobo: miss?.ledgerKobo ?? null,
+          ledgerDirection: miss?.ledgerDirection ?? null,
+        });
+      }
+      const statement = await store.statements.insert({
+        id: statementId,
+        accountId: account.id,
+        companyId: account.companyId,
+        fileName: input.fileName,
+        contentHash,
+        uploadedBy: session.userId,
+        createdAt: clock.now(),
+        periodFrom: result.periodFrom,
+        periodTo: result.periodTo,
+        linesRead: lines.length,
+        matched: result.matched.length,
+        mismatched: result.mismatched.length,
+        statementOnly: result.statementOnly.length,
+        ledgerOnly: result.ledgerOnly.length,
+        issues,
+        missingTransactionIds: result.ledgerOnly.map((t) => t.id),
+        statementOpeningKobo: result.statementOpeningKobo,
+        statementClosingKobo: result.statementClosingKobo,
+        ledgerOpeningKobo: result.ledgerOpeningKobo,
+        ledgerClosingKobo: result.ledgerClosingKobo,
+        differenceKobo: result.differenceKobo,
+      });
+      // Reconciliation posts nothing to the register, so no alert sync and no notifications here.
+      await audit(session, 'statement.imported', 'statement', statement.id, {
+        accountId: account.id,
+        companyId: account.companyId,
+        fileName: input.fileName,
+        linesRead: statement.linesRead,
+        matched: statement.matched,
+        mismatched: statement.mismatched,
+        statementOnly: statement.statementOnly,
+        ledgerOnly: statement.ledgerOnly,
+        differenceKobo: statement.differenceKobo,
+      });
+      return buildStatementView(statement);
+    },
+
+    async listStatements(session, filter = {}) {
+      // Same policy as listReports: officers and managers read every statement; company
+      // users are excluded because a statement is the officer's working evidence.
+      if (session.role === 'company') return [];
+      const rows = filter.accountId
+        ? await store.statements.where({ accountId: filter.accountId })
+        : filter.companyId
+          ? await store.statements.where({ companyId: filter.companyId })
+          : await store.statements.all();
+      const { companies, accounts } = await lookups();
+      return newestFirst(rows).flatMap((statement) => {
+        const account = accounts.get(statement.accountId);
+        return account ? [{ statement, account, companyName: companies.get(statement.companyId)?.name ?? statement.companyId }] : [];
+      });
+    },
+
+    async getStatement(session, id) {
+      if (session.role === 'company') throw new NotFoundError('Statement', id);
+      const statement = await store.statements.get(id);
+      if (!statement) throw new NotFoundError('Statement', id);
+      return buildStatementView(statement);
     },
 
     async listAlerts(session, filter = {}) {
@@ -711,6 +846,18 @@ export function createMonitoringApp({ store, clock, ids, notifier, hashPassword,
       const account = await store.accounts.insert({ id: ids.next('acct'), ...parsed.data });
       await audit(session, 'account.created', 'account', account.id, { companyId: account.companyId, bank: account.bank, accountSuffix: account.accountSuffix });
       return account;
+    },
+
+    async addLoan(session, input) {
+      requireOfficer(session);
+      const company = await visibleCompany(session, input.companyId);
+      const parsed = loanSchema.safeParse(input);
+      if (!parsed.success) throw new ValidationError(issueMessages(parsed.error));
+      if (parsed.data.instalmentKobo > parsed.data.principalKobo) throw new ValidationError(['instalmentKobo: An instalment cannot exceed the principal.']);
+      const loan = await store.loans.insert({ id: ids.next('loan'), ...parsed.data, createdAt: clock.now() });
+      await audit(session, 'loan.created', 'loan', loan.id, { companyId: loan.companyId, lender: loan.lender, reference: loan.reference, instalmentKobo: loan.instalmentKobo, frequency: loan.frequency, firstDueDate: loan.firstDueDate, instalments: loan.instalments });
+      await syncCompanyAlerts(session, company);
+      return loan;
     },
 
     async listUsers(session) {
