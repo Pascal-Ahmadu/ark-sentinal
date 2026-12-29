@@ -53,3 +53,6 @@ next-env.d.ts
 # private working notes, brief and agent instructions (not part of the submission)
 /.private/
 CLAUDE.md
+
+# stray nested build output produced by the OpenNext build
+/prudent-intelligence/
