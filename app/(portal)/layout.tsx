@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Logo, LogoMark, PRODUCT_NAME } from '@/components/ui/logo';
 import { logoutAction } from '@/app/(auth)/login/actions';
+import { AlertPopup } from '@/components/portal/AlertPopup';
 import { PortalFooter } from '@/components/portal/PortalFooter';
 import { requireSession, ROLE_LABEL } from '@/lib/server/session';
 import { getServices } from '@/lib/server/context';
@@ -107,6 +108,7 @@ export default async function PortalLayout({ children }: LayoutProps<'/'>) {
     at: n.createdAt,
     href: `${home}${n.href}`,
   }));
+  const popupAlerts = unread.filter((n) => n.kind === 'alert_raised').map((n) => ({ id: n.id, title: n.title, message: n.message, href: `${home}${n.href}`, at: n.createdAt }));
   const items = NAV[session.role];
   const name = user?.name ?? session.userId;
   const roleLabel = ROLE_LABEL[session.role];
@@ -138,6 +140,7 @@ export default async function PortalLayout({ children }: LayoutProps<'/'>) {
         <div className="hidden h-px bg-brand-600 lg:block" aria-hidden />
       </header>
       <main className="flex w-full flex-1 flex-col gap-8 pb-24 pt-8 lg:pb-32 lg:pt-12">{children}</main>
+      <AlertPopup initial={popupAlerts} />
       <PortalFooter home={home} auditHref={session.role === 'officer' ? `${home}/audit` : undefined} />
     </div>
   );
