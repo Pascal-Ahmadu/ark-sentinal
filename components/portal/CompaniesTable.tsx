@@ -50,6 +50,7 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
         net: c.flows.netKobo,
         balance: c.estimatedBalanceKobo,
         liquidity: c.belowFloor ? 0 : 1,
+        floor: c.company.liquidityFloorKobo,
         alerts: c.openAlerts,
       },
     })),
@@ -61,13 +62,15 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
 
   const columns: ListColumn[] = [
     { key: 'company', header: 'Company' },
+    { key: 'liquidity', header: 'Status' },
     { key: 'balance', header: 'Estimated balance', align: 'right' },
-    { key: 'liquidity', header: 'Liquidity' },
+    { key: 'floor', header: 'Liquidity floor', align: 'right' },
     { key: 'inflows', header: 'Inflows', align: 'right' },
     { key: 'outflows', header: 'Outflows', align: 'right' },
     { key: 'net', header: 'Net cash flow', align: 'right' },
     { key: 'alerts', header: 'Open alerts', align: 'right' },
   ];
+  const money = (kobo: number, tone = 'text-neutral-900') => <span className={`whitespace-nowrap tabular-nums ${tone}`}>{formatNaira(kobo)}</span>;
   const rows: ListRow[] = rowsOnPage.map((c) => ({
     id: c.company.id,
     name: c.company.name,
@@ -77,27 +80,21 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
         <Avatar name={c.company.name} size={32} tone="neutral" />
         <TextWithSupport text={c.company.name} support={`${c.company.sector} · ${c.transactionCount} transactions · last activity ${c.lastTransactionAt ? formatDate(c.lastTransactionAt) : 'none'}`} href={paths.company(c.company.id)} />
       </span>,
-      <span key="b" className="flex flex-col items-end gap-0.5">
-        <span className={`font-medium tabular-nums ${c.estimatedBalanceKobo < 0 ? 'text-red-700' : 'text-neutral-900'}`}>{formatNaira(c.estimatedBalanceKobo)}</span>
-        <Badge tone="brand">Estimated</Badge>
-      </span>,
-      <span key="l" className="flex flex-col items-start gap-1">
+      <span key="l" className="flex flex-wrap items-center gap-1.5">
         {c.belowFloor ? <Badge tone="error" className="whitespace-nowrap">Below floor</Badge> : <Badge tone="success" className="whitespace-nowrap">Above floor</Badge>}
-        <span className="whitespace-nowrap text-xs text-neutral-500">Floor {formatNaira(c.company.liquidityFloorKobo)}</span>
         {c.mismatchCount > 0 ? (
-          <Badge tone="warning">
+          <Badge tone="warning" className="whitespace-nowrap">
             {c.mismatchCount} balance mismatch{c.mismatchCount === 1 ? '' : 'es'}
           </Badge>
         ) : null}
       </span>,
-      <span key="i" className="tabular-nums text-neutral-900">
-        {formatNaira(c.flows.inflowsKobo)}
-      </span>,
-      <span key="o" className="tabular-nums text-neutral-900">
-        {formatNaira(c.flows.outflowsKobo)}
-      </span>,
-      <span key="t" className={`font-medium tabular-nums ${c.flows.netKobo < 0 ? 'text-amber-700' : 'text-neutral-900'}`}>
-        {formatNaira(c.flows.netKobo)}
+      <span key="b" className={`whitespace-nowrap font-medium tabular-nums ${c.estimatedBalanceKobo < 0 ? 'text-red-700' : 'text-neutral-900'}`}>{formatNaira(c.estimatedBalanceKobo)}</span>,
+      money(c.company.liquidityFloorKobo, 'text-neutral-600'),
+      money(c.flows.inflowsKobo),
+      money(c.flows.outflowsKobo),
+      <span key="t" className={`whitespace-nowrap font-medium tabular-nums ${c.flows.netKobo < 0 ? 'text-amber-700' : 'text-neutral-900'}`}>
+        {c.flows.netKobo < 0 ? '−' : ''}
+        {formatNaira(Math.abs(c.flows.netKobo))}
       </span>,
       <span key="a" className="tabular-nums">
         {c.openAlerts > 0 ? (
