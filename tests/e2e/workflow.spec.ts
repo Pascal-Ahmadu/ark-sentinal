@@ -5,7 +5,7 @@
  * alert, and open a transaction with its source email.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 
 /** Playwright runs from the project root. */
@@ -15,12 +15,23 @@ const MBOX = join(process.cwd(), 'data', 'transaction_alerts.mbox');
 // request compiles each route and the 200-email import itself takes tens of seconds on local D1.
 test.describe.configure({ mode: 'serial', timeout: 300_000 });
 
+/** The alert pop-up opens whenever unread risk alerts exist; close it so it never sits over what a test clicks. */
+async function dismissAlertPopup(page: Page) {
+  const dismiss = page.getByRole('dialog').getByRole('button', { name: 'Dismiss' });
+  if (await dismiss.isVisible({ timeout: 2000 }).catch(() => false)) {
+    await dismiss.click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => null);
+  }
+}
+
+
 test('officer signs in, imports the export and sees the oracle figures', async ({ page }) => {
   await page.goto('/login');
   await page.fill('#email', 'officer@arkcapital.test');
   await page.fill('#password', 'Officer!2026');
   await page.click('button[type=submit]');
   await expect(page).toHaveURL(/\/officer$/, { timeout: 120_000 });
+  await dismissAlertPopup(page);
   await expect(page.locator('h1')).toContainText('Welcome back');
 
   await page.goto('/officer/imports');
@@ -48,6 +59,7 @@ test('officer reviews an alert and opens the transaction behind it', async ({ pa
   await expect(page).toHaveURL(/\/officer$/, { timeout: 120_000 });
 
   await page.goto('/officer/alerts?rule=large_outgoing_transfer');
+  await dismissAlertPopup(page);
   const first = page.locator('main a[href^="/officer/alerts/"]').first();
   await expect(first).toBeVisible();
   await first.click();
@@ -72,6 +84,7 @@ test('a company user cannot see another company', async ({ page }) => {
   await page.fill('#password', 'Alpha!2026');
   await page.click('button[type=submit]');
   await expect(page).toHaveURL(/\/company$/, { timeout: 120_000 });
+  await dismissAlertPopup(page);
   await expect(page.locator('h1')).toContainText('Alpha Commodities');
   await page.goto('/officer');
   await expect(page).toHaveURL(/\/company$/, { timeout: 120_000 });
