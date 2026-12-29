@@ -44,9 +44,13 @@ export function InsightPanel({ insight, stale, refBase, action, title = 'AI insi
       {hideHeader && !action && !stale && !c?.needsHumanReview && !(insight && insight.droppedCount > 0) ? null : (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[#7C7C7C]">
-          <SparklesIcon className="h-4 w-4 text-[#C9A227]" aria-hidden />
-          <span className="text-sm font-medium text-[#292929]">{title}</span>
-          {insight ? <span>{insight.model.startsWith('rules') ? 'rule-based' : insight.model} · {formatDateTime(insight.createdAt)}</span> : null}
+          {hideHeader ? null : (
+            <>
+              <SparklesIcon className="h-4 w-4 text-[#C9A227]" aria-hidden />
+              <span className="text-sm font-medium text-[#292929]">{title}</span>
+              {insight ? <span>{insight.model.startsWith('rules') ? 'rule-based' : insight.model} · {formatDateTime(insight.createdAt)}</span> : null}
+            </>
+          )}
           {stale ? <Badge tone="warning">Figures changed since</Badge> : null}
           {c?.needsHumanReview ? <Badge tone="error">Needs human review</Badge> : null}
           {insight && insight.droppedCount > 0 ? <Badge tone="neutral">{insight.droppedCount} unsupported claim{insight.droppedCount === 1 ? '' : 's'} removed</Badge> : null}

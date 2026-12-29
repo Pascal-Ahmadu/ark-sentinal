@@ -6,10 +6,11 @@ import { first } from '@/lib/utils/search-params';
 export const metadata: Metadata = { title: 'Ask the register' };
 
 export default async function Page({ searchParams }: PageProps<'/manager/ask'>) {
-  const { session, paths, app, intelligence } = await portal('manager');
+  const { session, paths, app, intelligence, store } = await portal('manager');
   const sp = await searchParams;
   const history = (await app.listInsights(session, { kind: 'question', limit: 50 })).filter((i) => i.createdBy === session.userId).slice(0, 15);
   const wanted = first(sp.insight);
-  const current = (wanted ? history.find((i) => i.id === wanted) : history[0]) ?? null;
-  return <AskView paths={paths} current={current} history={history} aiConfigured={intelligence.configured} />;
+  const current = (wanted ? history.find((i) => i.id === wanted) : null) ?? null;
+  const user = await store.users.get(session.userId);
+  return <AskView paths={paths} current={current} history={history} aiConfigured={intelligence.configured} greetingName={user?.name.split(' ')[0]} />;
 }
