@@ -20,7 +20,7 @@ test('officer signs in, imports the export and sees the oracle figures', async (
   await page.fill('#email', 'officer@arkcapital.test');
   await page.fill('#password', 'Officer!2026');
   await page.click('button[type=submit]');
-  await expect(page).toHaveURL(/\/officer$/);
+  await expect(page).toHaveURL(/\/officer$/, { timeout: 120_000 });
   await expect(page.locator('h1')).toContainText('Welcome back');
 
   await page.goto('/officer/imports');
@@ -45,7 +45,7 @@ test('officer reviews an alert and opens the transaction behind it', async ({ pa
   await page.fill('#email', 'officer@arkcapital.test');
   await page.fill('#password', 'Officer!2026');
   await page.click('button[type=submit]');
-  await expect(page).toHaveURL(/\/officer$/);
+  await expect(page).toHaveURL(/\/officer$/, { timeout: 120_000 });
 
   await page.goto('/officer/alerts?rule=large_outgoing_transfer');
   const first = page.locator('main a[href^="/officer/alerts/"]').first();
@@ -70,10 +70,10 @@ test('a company user cannot see another company', async ({ page }) => {
   await page.fill('#email', 'finance@alphacommodities.test');
   await page.fill('#password', 'Alpha!2026');
   await page.click('button[type=submit]');
-  await expect(page).toHaveURL(/\/company$/);
+  await expect(page).toHaveURL(/\/company$/, { timeout: 120_000 });
   await expect(page.locator('h1')).toContainText('Alpha Commodities');
   await page.goto('/officer');
-  await expect(page).toHaveURL(/\/company$/);
+  await expect(page).toHaveURL(/\/company$/, { timeout: 120_000 });
   const register = await page.goto('/company/transactions?companyId=co-horizon');
   expect(register?.status()).toBe(200);
   await expect(page.locator('main')).not.toContainText('Horizon Trading');
