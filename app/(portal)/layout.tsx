@@ -14,39 +14,69 @@ import { UserMenu } from './_components/UserMenu';
 const NAV: Record<Role, NavItem[]> = {
   officer: [
     { href: '/officer', label: 'Dashboard', exact: true },
-    { href: '/officer/companies', label: 'Companies' },
+    {
+      href: '/officer/companies',
+      label: 'Portfolio',
+      children: [
+        { href: '/officer/companies', label: 'Companies' },
+        { href: '/officer/loans', label: 'Loans' },
+        { href: '/officer/counterparties', label: 'Counterparties' },
+      ],
+    },
     {
       href: '/officer/transactions',
       label: 'Transactions',
       children: [
         { href: '/officer/transactions', label: 'Register' },
-        { href: '/officer/counterparties', label: 'Counterparties' },
         { href: '/officer/ask', label: 'Ask the register' },
       ],
     },
-    { href: '/officer/imports', label: 'Imports' },
-    { href: '/officer/statements', label: 'Statements' },
-    { href: '/officer/loans', label: 'Loans' },
-    { href: '/officer/alerts', label: 'Alerts' },
-    { href: '/officer/reports', label: 'Reports' },
-    { href: '/officer/audit', label: 'Audit log' },
+    {
+      href: '/officer/imports',
+      label: 'Data',
+      children: [
+        { href: '/officer/imports', label: 'Imports' },
+        { href: '/officer/statements', label: 'Statements' },
+      ],
+    },
+    {
+      href: '/officer/alerts',
+      label: 'Monitoring',
+      children: [
+        { href: '/officer/alerts', label: 'Alerts' },
+        { href: '/officer/reports', label: 'Reports' },
+        { href: '/officer/audit', label: 'Audit log' },
+      ],
+    },
   ],
   manager: [
     { href: '/manager', label: 'Portfolio', exact: true },
-    { href: '/manager/companies', label: 'Companies' },
-    { href: '/manager/statements', label: 'Statements' },
-    { href: '/manager/loans', label: 'Loans' },
+    {
+      href: '/manager/companies',
+      label: 'Companies',
+      children: [
+        { href: '/manager/companies', label: 'Companies' },
+        { href: '/manager/loans', label: 'Loans' },
+        { href: '/manager/counterparties', label: 'Counterparties' },
+      ],
+    },
     {
       href: '/manager/transactions',
       label: 'Transactions',
       children: [
         { href: '/manager/transactions', label: 'Register' },
-        { href: '/manager/counterparties', label: 'Counterparties' },
         { href: '/manager/ask', label: 'Ask the register' },
       ],
     },
-    { href: '/manager/alerts', label: 'Alerts' },
-    { href: '/manager/reports', label: 'Reports' },
+    {
+      href: '/manager/alerts',
+      label: 'Monitoring',
+      children: [
+        { href: '/manager/alerts', label: 'Alerts' },
+        { href: '/manager/reports', label: 'Reports' },
+        { href: '/manager/statements', label: 'Statements' },
+      ],
+    },
   ],
   company: [
     { href: '/company', label: 'Overview', exact: true },

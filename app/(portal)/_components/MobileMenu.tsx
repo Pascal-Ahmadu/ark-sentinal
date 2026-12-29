@@ -50,7 +50,7 @@ export function MobileMenu({
     };
   }, [open]);
 
-  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.children ?? []).some((c) => pathname === c.href || pathname.startsWith(`${c.href}/`)));
   const close = () => setOpen(false);
 
   return (

@@ -40,7 +40,7 @@ export function PortalNav({ items, mobile = false }: { items: NavItem[]; mobile?
   const openHref = opened && opened.routeKey === routeKey ? opened.href : null;
   const setOpenHref = (href: string | null) => setOpened(href === null ? null : { href, routeKey });
   const navRef = useRef<HTMLElement>(null);
-  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.children ?? []).some((c) => pathname === c.href || pathname.startsWith(`${c.href}/`)));
 
   // Close the submenu on Escape or a click outside the nav.
   useEffect(() => {
