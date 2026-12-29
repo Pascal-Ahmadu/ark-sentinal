@@ -153,6 +153,7 @@ The provided dataset contains zero loan or repayment transactions (verified), so
 
 ## Other features
 
+- **Register sorting and grouping**: besides the sortable column headers, a Sort by control (newest, oldest, largest or smallest amount) and a Group by control (company, bank account, day, credit or debit, category, counterparty) that renders a heading per group with its count and inflow and outflow subtotals, all kept in the URL so a view can be shared.
 - **Transaction categorisation** by business activity from the narration (sales receipts, export proceeds, supplier payments, logistics, fuel and energy, bank fees, rent and utilities, services, inventory, loan repayments), shown in the register, filterable, and in the CSV export.
 - **Counterparty analysis** page: totals in and out, share of outflows, companies involved, last seen; links to the register.
 - **Cash flow forecast** on each company: the trailing-average daily net projected 14 days with a one-standard-deviation band and the projected floor-breach date. Labelled as a projection.

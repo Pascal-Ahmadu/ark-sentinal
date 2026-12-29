@@ -13,10 +13,19 @@ export interface ListColumn {
   /** Every column sorts by default (clickable arrows); set false for columns with nothing to sort on. */
   sortable?: boolean;
   /** Hide the column below this breakpoint so the table fits the viewport instead of scrolling sideways. The row's detail page always has the full set. */
-  hideBelow?: 'md' | 'lg' | 'xl';
+  hideBelow?: 'md' | 'lg' | 'xl' | '2xl';
 }
 
-const HIDE: Record<NonNullable<ListColumn['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' };
+const HIDE: Record<NonNullable<ListColumn['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell', '2xl': 'hidden 2xl:table-cell' };
+
+/** Rows under one heading when the table is grouped; the heading row spans every column. */
+export interface ListGroup {
+  key: string;
+  label: ReactNode;
+  rows: ListRow[];
+  /** Right-aligned figures for the group, e.g. count and subtotal. */
+  summary?: ReactNode;
+}
 
 export interface ListRow {
   id: string;
@@ -49,10 +58,13 @@ export function ListTableCard({
   hrefForPage,
   actions,
   rowMenu = true,
+  groups,
 }: {
   title: string;
   columns: ListColumn[];
   rows: ListRow[];
+  /** When present, rows render under these headings and `rows` is ignored. */
+  groups?: ListGroup[];
   empty: ReactNode;
   page: number;
   pageCount: number;
@@ -101,32 +113,27 @@ export function ListTableCard({
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {(groups ? groups.every((g) => g.rows.length === 0) : rows.length === 0) ? (
               <tr>
                 <td colSpan={columns.length + (rowMenu ? 1 : 0)} className="px-4 py-4">
                   {empty}
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
-                <tr key={r.id} className="h-[60px] border-b border-[#DCDCDC] bg-[#FDFDFD] last:border-b-0 hover:bg-[#F6F6F6]/60">
-                  {r.cells.map((cell, i) => {
-                    const c = columns[i];
-                    return (
-                      <td key={c?.key ?? i} className={`px-4 py-2.5 text-sm leading-5 text-[#525252] ${c ? `${alignClass(c)} ${visibility(c)}` : ''}`}>
-                        {cell}
-                      </td>
-                    );
-                  })}
-                  {rowMenu ? (
-                    <td className="px-4 py-2.5 text-right">
-                      <Link href={r.href} aria-label={`Open ${r.name}`} className="inline-grid h-8 w-8 place-items-center rounded text-[#525252] hover:bg-[#F1F1F1] hover:text-[#292929]">
-                        <EllipsisVerticalIcon className="h-5 w-5" aria-hidden />
-                      </Link>
+              (groups ? groups.flatMap((g) => [{ header: g }, ...g.rows.map((r) => ({ row: r }))]) : rows.map((r) => ({ row: r }))).map((item) =>
+                'header' in item ? (
+                  <tr key={`group-${item.header.key}`} className="border-b border-[#DCDCDC] bg-[#F6F6F6]">
+                    <td colSpan={columns.length + (rowMenu ? 1 : 0)} className="px-4 py-2 text-sm">
+                      <span className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="font-medium text-[#292929]">{item.header.label}</span>
+                        {item.header.summary ? <span className="whitespace-nowrap tabular-nums text-[#525252]">{item.header.summary}</span> : null}
+                      </span>
                     </td>
-                  ) : null}
-                </tr>
-              ))
+                  </tr>
+                ) : (
+                  <RowView key={item.row.id} r={item.row} columns={columns} rowMenu={rowMenu} alignClass={alignClass} visibility={visibility} />
+                ),
+              )
             )}
           </tbody>
         </table>
@@ -213,5 +220,27 @@ function PageLink({ href, disabled, children }: { href: string; disabled: boolea
     <Link href={href} className={`${cls} hover:bg-[#E5E5E5]`}>
       {children}
     </Link>
+  );
+}
+
+function RowView({ r, columns, rowMenu, alignClass, visibility }: { r: ListRow; columns: ListColumn[]; rowMenu: boolean; alignClass: (c: ListColumn) => string; visibility: (c: ListColumn) => string }) {
+  return (
+    <tr className="h-[60px] border-b border-[#DCDCDC] bg-[#FDFDFD] last:border-b-0 hover:bg-[#F6F6F6]/60">
+                  {r.cells.map((cell, i) => {
+                    const c = columns[i];
+                    return (
+                      <td key={c?.key ?? i} className={`px-4 py-2.5 text-sm leading-5 text-[#525252] ${c ? `${alignClass(c)} ${visibility(c)}` : ''}`}>
+                        {cell}
+                      </td>
+                    );
+                  })}
+                  {rowMenu ? (
+                    <td className="px-4 py-2.5 text-right">
+                      <Link href={r.href} aria-label={`Open ${r.name}`} className="inline-grid h-8 w-8 place-items-center rounded text-[#525252] hover:bg-[#F1F1F1] hover:text-[#292929]">
+                        <EllipsisVerticalIcon className="h-5 w-5" aria-hidden />
+                      </Link>
+                    </td>
+                  ) : null}
+                </tr>
   );
 }

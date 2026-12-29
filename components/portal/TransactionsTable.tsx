@@ -4,7 +4,7 @@ import { Badge, toneFor } from '@/components/ui/badge';
 import { CATEGORY_LABEL } from '@/lib/domain/categorise';
 import { formatDate, formatTime } from '@/lib/utils/format';
 import { formatNaira } from '@/lib/utils/money';
-import { ListTableCard, TextWithSupport, type ListColumn, type ListRow } from './ListTableCard';
+import { ListTableCard, TextWithSupport, type ListColumn, type ListGroup, type ListRow } from './ListTableCard';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 
 export const TRANSACTION_COLUMNS: ListColumn[] = [
@@ -12,11 +12,11 @@ export const TRANSACTION_COLUMNS: ListColumn[] = [
   { key: 'company', header: 'Company · account' },
   { key: 'description', header: 'Description' },
   { key: 'counterparty', header: 'Counterparty', hideBelow: 'xl' },
-  { key: 'category', header: 'Category', hideBelow: 'xl' },
+  { key: 'category', header: 'Category', hideBelow: '2xl' },
   { key: 'reference', header: 'Reference' },
   { key: 'direction', header: 'Type' },
   { key: 'amount', header: 'Amount', align: 'right' },
-  { key: 'reported', header: 'Reported balance', align: 'right', hideBelow: 'xl' },
+  { key: 'reported', header: 'Reported balance', align: 'right', hideBelow: '2xl' },
 ];
 
 export function transactionRow(v: TransactionView, href: (id: string) => string): ListRow {
@@ -34,12 +34,13 @@ export function transactionRow(v: TransactionView, href: (id: string) => string)
       reference: t.reference,
       direction: t.direction,
       amount: t.direction === 'credit' ? t.amountKobo : -t.amountKobo,
+      magnitude: t.amountKobo,
       reported: t.reportedBalanceKobo ?? -1,
     },
     cells: [
       <TextWithSupport key="w" text={formatDate(t.occurredAt)} support={formatTime(t.occurredAt)} />,
       <TextWithSupport key="c" text={v.companyName} support={v.accountLabel} />,
-      <TextWithSupport key="d" text={t.description || '—'} />,
+      <span key="d" className="block max-w-[280px] truncate text-[#292929]" title={t.description}>{t.description || '—'}</span>,
       <span key="cp" className={t.counterparty ? 'text-[#292929]' : 'text-[#BDBDBD]'}>{t.counterparty ?? 'Not named'}</span>,
       <Badge key="cat" tone="neutral" dot={false}>
         {CATEGORY_LABEL[v.category]}
@@ -50,11 +51,11 @@ export function transactionRow(v: TransactionView, href: (id: string) => string)
       <Badge key="t" tone={toneFor.direction[t.direction]}>
         {t.direction === 'credit' ? 'Credit' : 'Debit'}
       </Badge>,
-      <span key="a" className={`font-medium tabular-nums ${t.direction === 'credit' ? 'text-emerald-700' : 'text-neutral-900'}`}>
+      <span key="a" className={`whitespace-nowrap font-medium tabular-nums ${t.direction === 'credit' ? 'text-emerald-700' : 'text-neutral-900'}`}>
         {t.direction === 'credit' ? '+' : '−'}
         {formatNaira(t.amountKobo)}
       </span>,
-      <span key="b" className="tabular-nums text-neutral-700">
+      <span key="b" className="whitespace-nowrap tabular-nums text-neutral-700">
         {t.reportedBalanceKobo === null ? <span className="text-neutral-400">Not stated</span> : formatNaira(t.reportedBalanceKobo)}
       </span>,
     ],
@@ -62,12 +63,21 @@ export function transactionRow(v: TransactionView, href: (id: string) => string)
 }
 
 /** Paged register card. */
-export function TransactionsTable(props: { title: string; views: TransactionView[]; href: (id: string) => string; page: number; pageCount: number; total: number; hrefForPage: (p: number) => string; empty: React.ReactNode; actions?: React.ReactNode }) {
+export interface TransactionGroup {
+  key: string;
+  label: React.ReactNode;
+  views: TransactionView[];
+  summary?: React.ReactNode;
+}
+
+export function TransactionsTable(props: { title: string; views: TransactionView[]; groups?: TransactionGroup[]; href: (id: string) => string; page: number; pageCount: number; total: number; hrefForPage: (p: number) => string; empty: React.ReactNode; actions?: React.ReactNode }) {
+  const groups: ListGroup[] | undefined = props.groups?.map((g) => ({ key: g.key, label: g.label, summary: g.summary, rows: g.views.map((v) => transactionRow(v, props.href)) }));
   return (
     <ListTableCard
       title={props.title}
       columns={TRANSACTION_COLUMNS}
       rows={props.views.map((v) => transactionRow(v, props.href))}
+      groups={groups}
       empty={props.empty}
       page={props.page}
       pageCount={props.pageCount}
