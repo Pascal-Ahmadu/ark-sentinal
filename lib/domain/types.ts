@@ -277,6 +277,8 @@ export interface InsightContent {
   observations: InsightObservation[];
   /** Set by the guard when the model's confidence was low or citations were thin. */
   needsHumanReview: boolean;
+  /** For answers: the register query string (with leading '?') that reproduces the rows the answer was built from. */
+  registerQuery?: string;
 }
 
 /** An in-app notification for one user. */

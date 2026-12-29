@@ -11,6 +11,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { MonitoringApp, Period, TransactionView } from '@/lib/app/contract';
 import type { Store } from '@/lib/app/ports';
 import { CATEGORIES, CATEGORY_LABEL } from '@/lib/domain/categorise';
+import { queryString } from '@/lib/utils/search-params';
 import { forecastBalance } from '@/lib/domain/forecast';
 import { runLedger } from '@/lib/domain/ledger';
 import type { Insight, Session, TransactionCategory } from '@/lib/domain/types';
@@ -68,9 +69,9 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
     return response.parsed_output ?? null;
   }
 
-  async function persist(session: Session, kind: Insight['kind'], output: InsightOutput, pack: ContextPack, ids: { companyId: string | null; alertId: string | null }, prompt: string | null, fallback: boolean): Promise<GeneratedInsight> {
+  async function persist(session: Session, kind: Insight['kind'], output: InsightOutput, pack: ContextPack, ids: { companyId: string | null; alertId: string | null }, prompt: string | null, fallback: boolean, registerQuery?: string): Promise<GeneratedInsight> {
     const guarded = guardInsight(output, pack);
-    const insight = await app.recordInsight(session, { ...ids, kind, model: fallback ? FALLBACK_MODEL : modelName, prompt, content: guarded.content, snapshotHash: pack.hash, droppedCount: guarded.dropped.length });
+    const insight = await app.recordInsight(session, { ...ids, kind, model: fallback ? FALLBACK_MODEL : modelName, prompt, content: { ...guarded.content, ...(registerQuery ? { registerQuery } : {}) }, snapshotHash: pack.hash, droppedCount: guarded.dropped.length });
     return { insight, dropped: guarded.dropped, fallback };
   }
 
@@ -147,7 +148,9 @@ export function createIntelligence({ app, store, client, model }: IntelligenceDe
       const output = plan.unanswerable_reason
         ? { headline: 'This cannot be answered from the register', observations: [{ kind: 'summary' as const, severity: null, claim: plan.unanswerable_reason, transaction_refs: [], confidence: 1 }] }
         : await ask(`Answer the question using only the rows and aggregates in the pack. Lead with the direct answer (use the RESULT totals for sums and counts), cite the references of the rows you mention, and say plainly if the rows do not fully answer it.`, pack).catch(() => null);
-      const generated = await persist(session, 'question', output ?? fallbackAnswer(rows, aggregates), pack, { companyId: plan.company_id && companies.some((c) => c.company.id === plan.company_id) ? plan.company_id : null, alertId: null }, question, output === null);
+      const companyId = plan.company_id && companies.some((c) => c.company.id === plan.company_id) ? plan.company_id : null;
+      const registerQuery = queryString({ companyId: companyId ?? undefined, direction: plan.direction ?? undefined, category: categories.length === 1 ? categories[0] : undefined, from: plan.from ?? period?.from, to: plan.to ?? period?.to, q: plan.search ?? undefined });
+      const generated = await persist(session, 'question', output ?? fallbackAnswer(rows, aggregates), pack, { companyId, alertId: null }, question, output === null, registerQuery || undefined);
       return { ...generated, plan, rows: rows.slice(0, 60), aggregates };
     },
   };

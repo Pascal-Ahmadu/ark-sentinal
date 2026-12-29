@@ -22,7 +22,8 @@ const EXAMPLES = ['Largest debits for Alpha Commodities', 'How much did Horizon 
  */
 export function AskView({ paths, current, history, aiConfigured, greetingName }: { paths: PortalPaths; current: Insight | null; history: Insight[]; aiConfigured: boolean; greetingName?: string }) {
   const ask = `${paths.home}/ask`;
-  const registerHref = current ? `${paths.transactions}${queryString({ q: current.prompt?.match(/\b(TXN|HB)[A-Z0-9]+\b/i)?.[0] })}` : paths.transactions;
+  // The register filtered the way the planner filtered it; older answers fall back to a reference search.
+  const registerHref = current ? `${paths.transactions}${current.content.registerQuery ?? queryString({ q: current.prompt?.match(/\b(TXN|HB)[A-Z0-9]+\b/i)?.[0] })}` : paths.transactions;
   const noMatches = current?.content.headline.startsWith('0 matching');
 
   return (
