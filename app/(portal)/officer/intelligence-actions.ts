@@ -11,7 +11,7 @@ import { periodFrom } from '@/lib/utils/search-params';
 import type { Insight, Session } from '@/lib/domain/types';
 
 const AI_COOLDOWN_MS = 10_000;
-export const MAX_QUESTION_LENGTH = 500;
+const MAX_QUESTION_LENGTH = 500;
 
 /**
  * One model call per user per ten seconds for each kind of note. The key on
