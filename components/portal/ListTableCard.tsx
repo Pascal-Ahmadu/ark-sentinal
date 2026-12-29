@@ -12,7 +12,11 @@ export interface ListColumn {
   className?: string;
   /** Every column sorts by default (clickable arrows); set false for columns with nothing to sort on. */
   sortable?: boolean;
+  /** Hide the column below this breakpoint so the table fits the viewport instead of scrolling sideways. The row's detail page always has the full set. */
+  hideBelow?: 'md' | 'lg' | 'xl';
 }
+
+const HIDE: Record<NonNullable<ListColumn['hideBelow']>, string> = { md: 'hidden md:table-cell', lg: 'hidden lg:table-cell', xl: 'hidden xl:table-cell' };
 
 export interface ListRow {
   id: string;
@@ -62,6 +66,7 @@ export function ListTableCard({
   rowMenu?: boolean;
 }) {
   const alignClass = (c: ListColumn) => (c.align === 'right' ? 'text-right' : 'text-left');
+  const visibility = (c: ListColumn) => (c.hideBelow ? HIDE[c.hideBelow] : '');
 
   return (
     <section className="relative -mx-4 overflow-hidden border-y border-[#DCDCDC] bg-[#FDFDFD] shadow-[0_12px_16px_-4px_rgba(36,36,36,0.08),0_4px_6px_-2px_rgba(36,36,36,0.03)] sm:mx-0 sm:rounded-2xl sm:border">
@@ -72,11 +77,11 @@ export function ListTableCard({
 
       {/* relative: sr-only descendants are positioned absolutely and must be clipped by the scroll area, not the page. */}
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse">
+        <table className="w-full border-collapse">
           <thead>
             <tr className="h-[60px] border-b border-[#DCDCDC] bg-[#F6F6F6] text-sm font-normal leading-5 text-[#525252]">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={`px-4 py-2.5 font-normal ${alignClass(c)} ${c.className ?? ''}`}>
+                <th key={c.key} scope="col" className={`px-4 py-2.5 font-normal ${alignClass(c)} ${visibility(c)} ${c.className ?? ''}`}>
                   <span className={`flex items-center gap-2 ${c.align === 'right' ? 'justify-end' : ''}`}>
                     {c.sortable === false ? (
                       <span className="flex items-center gap-1">{c.header}</span>
@@ -108,7 +113,7 @@ export function ListTableCard({
                   {r.cells.map((cell, i) => {
                     const c = columns[i];
                     return (
-                      <td key={c?.key ?? i} className={`px-4 py-2.5 text-sm leading-5 text-[#525252] ${c ? alignClass(c) : ''}`}>
+                      <td key={c?.key ?? i} className={`px-4 py-2.5 text-sm leading-5 text-[#525252] ${c ? `${alignClass(c)} ${visibility(c)}` : ''}`}>
                         {cell}
                       </td>
                     );

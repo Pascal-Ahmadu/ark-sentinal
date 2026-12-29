@@ -26,9 +26,9 @@ export function ReportsView({ reports, paths, users, sp, aiConfigured }: { repor
   const page = Math.min(pageNumber(sp.page), pageCount);
   const columns: ListColumn[] = [
     { key: 'title', header: 'Report' },
-    { key: 'period', header: 'Period' },
+    { key: 'period', header: 'Period', hideBelow: 'xl' },
     { key: 'created', header: 'Generated' },
-    { key: 'by', header: 'By' },
+    { key: 'by', header: 'By', hideBelow: 'lg' },
     { key: 'model', header: 'Briefing', sortable: false },
   ];
   const rows: ListRow[] = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => ({

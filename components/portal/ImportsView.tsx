@@ -28,10 +28,10 @@ export function ImportsView({ runs, paths, users, sp }: { runs: ImportRun[]; pat
   const columns: ListColumn[] = [
     { key: 'file', header: 'File' },
     { key: 'started', header: 'Started' },
-    { key: 'by', header: 'Imported by' },
-    { key: 'emails', header: 'Emails', align: 'right' },
+    { key: 'by', header: 'Imported by', hideBelow: 'lg' },
+    { key: 'emails', header: 'Emails', align: 'right', hideBelow: 'xl' },
     { key: 'posted', header: 'Posted', align: 'right' },
-    { key: 'duplicates', header: 'Duplicates', align: 'right' },
+    { key: 'duplicates', header: 'Duplicates', align: 'right', hideBelow: 'xl' },
     { key: 'setAside', header: 'Set aside', align: 'right' },
     { key: 'status', header: 'Status' },
   ];

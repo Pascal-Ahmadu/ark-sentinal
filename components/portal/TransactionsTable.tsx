@@ -11,12 +11,12 @@ export const TRANSACTION_COLUMNS: ListColumn[] = [
   { key: 'when', header: 'Date and time' },
   { key: 'company', header: 'Company · account' },
   { key: 'description', header: 'Description' },
-  { key: 'counterparty', header: 'Counterparty' },
-  { key: 'category', header: 'Category' },
+  { key: 'counterparty', header: 'Counterparty', hideBelow: 'xl' },
+  { key: 'category', header: 'Category', hideBelow: 'xl' },
   { key: 'reference', header: 'Reference' },
   { key: 'direction', header: 'Type' },
   { key: 'amount', header: 'Amount', align: 'right' },
-  { key: 'reported', header: 'Reported balance', align: 'right' },
+  { key: 'reported', header: 'Reported balance', align: 'right', hideBelow: 'xl' },
 ];
 
 export function transactionRow(v: TransactionView, href: (id: string) => string): ListRow {

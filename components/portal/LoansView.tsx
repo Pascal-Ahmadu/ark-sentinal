@@ -18,10 +18,10 @@ const PAGE_SIZE = 20;
 const COLUMNS: ListColumn[] = [
   { key: 'company', header: 'Company' },
   { key: 'facility', header: 'Facility' },
-  { key: 'instalment', header: 'Instalment', align: 'right' },
+  { key: 'instalment', header: 'Instalment', align: 'right', hideBelow: 'xl' },
   { key: 'next', header: 'Next due' },
   { key: 'progress', header: 'Paid · missed', align: 'right' },
-  { key: 'outstanding', header: 'Outstanding', align: 'right' },
+  { key: 'outstanding', header: 'Outstanding', align: 'right', hideBelow: 'lg' },
   { key: 'status', header: 'Status' },
 ];
 

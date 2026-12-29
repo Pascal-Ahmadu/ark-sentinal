@@ -33,12 +33,12 @@ export function CounterpartiesView({ counterparties, paths, sp }: { counterparti
   const totalOut = counterparties.reduce((n, c) => n + c.outflowsKobo, 0);
   const columns: ListColumn[] = [
     { key: 'name', header: 'Counterparty' },
-    { key: 'category', header: 'Category' },
+    { key: 'category', header: 'Category', hideBelow: 'xl' },
     { key: 'outflows', header: 'Paid to them', align: 'right' },
     { key: 'share', header: 'Share of outflows', align: 'right' },
-    { key: 'inflows', header: 'Received from them', align: 'right' },
-    { key: 'payments', header: 'Transactions', align: 'right' },
-    { key: 'last', header: 'Last seen' },
+    { key: 'inflows', header: 'Received from them', align: 'right', hideBelow: 'lg' },
+    { key: 'payments', header: 'Transactions', align: 'right', hideBelow: 'xl' },
+    { key: 'last', header: 'Last seen', hideBelow: 'lg' },
   ];
   const rows: ListRow[] = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((c) => ({
     id: c.name,

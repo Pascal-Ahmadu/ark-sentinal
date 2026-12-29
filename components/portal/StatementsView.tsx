@@ -49,11 +49,11 @@ export function StatementsView({ items, paths, users, sp, accounts, filterLabel 
   const columns: ListColumn[] = [
     { key: 'file', header: 'File' },
     { key: 'account', header: 'Account' },
-    { key: 'uploaded', header: 'Uploaded' },
+    { key: 'uploaded', header: 'Uploaded', hideBelow: 'lg' },
     { key: 'matched', header: 'Matched', align: 'right' },
-    { key: 'mismatched', header: 'Mismatched', align: 'right' },
-    { key: 'statementOnly', header: 'On statement only', align: 'right' },
-    { key: 'ledgerOnly', header: 'Missing from register', align: 'right' },
+    { key: 'mismatched', header: 'Mismatched', align: 'right', hideBelow: 'xl' },
+    { key: 'statementOnly', header: 'On statement only', align: 'right', hideBelow: 'xl' },
+    { key: 'ledgerOnly', header: 'Missing from register', align: 'right', hideBelow: 'xl' },
     { key: 'balance', header: 'Closing balance' },
   ];
   const rows: ListRow[] = onPage.map(({ statement, account, companyName }) => ({

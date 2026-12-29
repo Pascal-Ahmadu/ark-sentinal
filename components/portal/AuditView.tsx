@@ -51,7 +51,7 @@ export function AuditView({ entries, paths, users, sp, query }: { entries: Audit
     { key: 'at', header: 'When', sortable: false },
     { key: 'who', header: 'Who', sortable: false },
     { key: 'action', header: 'Action', sortable: false },
-    { key: 'entity', header: 'Entity', sortable: false },
+    { key: 'entity', header: 'Entity', sortable: false, hideBelow: 'xl' },
     { key: 'details', header: 'Details', sortable: false },
   ];
   const rows: ListRow[] = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((e) => ({

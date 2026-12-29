@@ -93,8 +93,8 @@ export function ImportReportView({ report, paths, actorName, sp }: { report: Imp
   const exceptionColumns: ListColumn[] = [
     { key: 'reason', header: 'Reason' },
     { key: 'email', header: 'Email' },
-    { key: 'account', header: 'Account' },
-    { key: 'reference', header: 'Reference' },
+    { key: 'account', header: 'Account', hideBelow: 'xl' },
+    { key: 'reference', header: 'Reference', hideBelow: 'lg' },
     { key: 'why', header: tab === 'duplicates' ? 'Already posted as' : 'Why it was not posted', sortable: false, className: 'min-w-[280px]' },
     ...(tab === 'duplicates' ? [] : [{ key: 'status', header: 'Status', sortable: false, className: 'w-[200px]' }]),
   ];

@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Container } from '@/components/ui/container';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs } from '@/components/ui/tabs';
-import { formatDate } from '@/lib/utils/format';
 import { formatNaira } from '@/lib/utils/money';
 import { first, pageNumber, queryString, type Search } from '@/lib/utils/search-params';
 import type { PortalPaths } from '@/lib/server/portal';
@@ -64,9 +63,9 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
     { key: 'company', header: 'Company' },
     { key: 'liquidity', header: 'Status' },
     { key: 'balance', header: 'Estimated balance', align: 'right' },
-    { key: 'floor', header: 'Liquidity floor', align: 'right' },
-    { key: 'inflows', header: 'Inflows', align: 'right' },
-    { key: 'outflows', header: 'Outflows', align: 'right' },
+    { key: 'floor', header: 'Liquidity floor', align: 'right', hideBelow: 'xl' },
+    { key: 'inflows', header: 'Inflows', align: 'right', hideBelow: 'lg' },
+    { key: 'outflows', header: 'Outflows', align: 'right', hideBelow: 'lg' },
     { key: 'net', header: 'Net cash flow', align: 'right' },
     { key: 'alerts', header: 'Open alerts', align: 'right' },
   ];
@@ -78,7 +77,7 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
     cells: [
       <span key="n" className="flex items-center gap-2">
         <Avatar name={c.company.name} size={32} tone="neutral" />
-        <TextWithSupport text={c.company.name} support={`${c.company.sector} · ${c.transactionCount} transactions · last activity ${c.lastTransactionAt ? formatDate(c.lastTransactionAt) : 'none'}`} href={paths.company(c.company.id)} />
+        <TextWithSupport text={c.company.name} support={`${c.company.sector} · ${c.transactionCount} transactions`} href={paths.company(c.company.id)} />
       </span>,
       <span key="l" className="flex flex-wrap items-center gap-1.5">
         {c.belowFloor ? <Badge tone="error" className="whitespace-nowrap">Below floor</Badge> : <Badge tone="success" className="whitespace-nowrap">Above floor</Badge>}
