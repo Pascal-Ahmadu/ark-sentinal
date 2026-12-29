@@ -125,7 +125,8 @@ export async function portfolioPack(summary: PortfolioSummary, companyTxns: Map<
 
 /** Rows a natural-language question matched, with deterministic aggregates. */
 export async function questionPack(question: string, rows: TransactionView[], aggregates: { count: number; inflowsKobo: number; outflowsKobo: number; netKobo: number; byCompany: { name: string; count: number; netKobo: number }[] }, planDescription: string): Promise<ContextPack> {
-  const txns = rows.map((v) => v.transaction);
+  // Only the rows the model is shown may back its citations; refs beyond the first 60 would let an invented reference pass the guard.
+  const txns = rows.slice(0, 60).map((v) => v.transaction);
   const lines = [
     `QUESTION: ${question}`,
     `FILTER APPLIED BY CODE: ${planDescription}`,

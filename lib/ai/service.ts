@@ -199,7 +199,8 @@ async function planQuery(client: Anthropic | null, model: string, question: stri
     });
     if (response.stop_reason === 'refusal') return null;
     return response.parsed_output ?? null;
-  } catch {
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'model.failed', model, phase: 'plan', error: error instanceof Error ? error.message : String(error) }));
     return null;
   }
 }

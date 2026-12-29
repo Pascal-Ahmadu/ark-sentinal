@@ -69,13 +69,13 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
     { key: 'net', header: 'Net cash flow', align: 'right' },
     { key: 'alerts', header: 'Open alerts', align: 'right' },
   ];
-  const money = (kobo: number, tone = 'text-neutral-900') => <span className={`whitespace-nowrap tabular-nums ${tone}`}>{formatNaira(kobo)}</span>;
+  const money = (key: string, kobo: number, tone = 'text-neutral-900') => <span key={key} className={`whitespace-nowrap tabular-nums ${tone}`}>{formatNaira(kobo)}</span>;
   const rows: ListRow[] = rowsOnPage.map((c) => ({
     id: c.company.id,
     name: c.company.name,
     href: paths.company(c.company.id),
     cells: [
-      <span key="n" className="flex items-center gap-2">
+      <span key="n" className="flex max-w-[250px] items-center gap-2">
         <Avatar name={c.company.name} size={32} tone="neutral" />
         <TextWithSupport text={c.company.name} support={`${c.company.sector} · ${c.transactionCount} transactions`} href={paths.company(c.company.id)} />
       </span>,
@@ -83,14 +83,14 @@ export function CompaniesTable({ companies, paths, sp }: { companies: CompanySum
         {c.belowFloor ? <Badge tone="error" className="whitespace-nowrap">Below floor</Badge> : <Badge tone="success" className="whitespace-nowrap">Above floor</Badge>}
         {c.mismatchCount > 0 ? (
           <Badge tone="warning" className="whitespace-nowrap">
-            {c.mismatchCount} balance mismatch{c.mismatchCount === 1 ? '' : 'es'}
+            {c.mismatchCount} mismatch{c.mismatchCount === 1 ? '' : 'es'}
           </Badge>
         ) : null}
       </span>,
       <span key="b" className={`whitespace-nowrap font-medium tabular-nums ${c.estimatedBalanceKobo < 0 ? 'text-red-700' : 'text-neutral-900'}`}>{formatNaira(c.estimatedBalanceKobo)}</span>,
-      money(c.company.liquidityFloorKobo, 'text-neutral-600'),
-      money(c.flows.inflowsKobo),
-      money(c.flows.outflowsKobo),
+      money('f', c.company.liquidityFloorKobo, 'text-neutral-600'),
+      money('i', c.flows.inflowsKobo),
+      money('o', c.flows.outflowsKobo),
       <span key="t" className={`whitespace-nowrap font-medium tabular-nums ${c.flows.netKobo < 0 ? 'text-amber-700' : 'text-neutral-900'}`}>
         {c.flows.netKobo < 0 ? '−' : ''}
         {formatNaira(Math.abs(c.flows.netKobo))}

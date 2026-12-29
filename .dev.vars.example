@@ -1,0 +1,16 @@
+# Copy to .dev.vars for local development (read by `next dev` through the Cloudflare context).
+# In production set each one with `npx wrangler secret put <NAME>`.
+
+# Anthropic API key for the AI financial intelligence layer. Without it the app
+# produces rule-based narratives through the same code path.
+ANTHROPIC_API_KEY=
+# Model id (defaults to claude-opus-5).
+AI_MODEL=claude-opus-5
+
+# Shared secret for the automated inbox endpoint (POST /api/ingest/email).
+INBOX_WEBHOOK_SECRET=
+
+# Email delivery of high-severity alerts through Resend. Optional.
+RESEND_API_KEY=
+ALERT_EMAIL_FROM=alerts@example.com
+APP_BASE_URL=http://localhost:3000
