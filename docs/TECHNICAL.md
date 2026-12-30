@@ -23,7 +23,7 @@ Ark Sentinel ingests bank notification emails for the companies in Ark Capital's
 | Database | Cloudflare D1 (SQLite) through Drizzle ORM; versioned migrations |
 | Hosting | Cloudflare Workers via OpenNext, with a nightly cron trigger and an email handler |
 | Validation | zod at every boundary (upload, candidate transactions, thresholds, observations) |
-| Tests | Vitest (domain, application layer, SQLite adapter) and Playwright (browser workflow); 165 automated tests reproduce the dataset's expected figures |
+| Tests | Vitest (domain, application layer, SQLite adapter) and Playwright (browser workflow); 169 automated tests reproduce the dataset's expected figures |
 
 The code is layered hexagonally so the financial logic never depends on a framework:
 
@@ -88,6 +88,8 @@ Safeguards, in order:
 - Reads use simple queries and in-memory aggregation, which is right for thousands of transactions, not millions.
 - Dates assume West Africa Time, as the dataset states.
 - Loan monitoring tracks instalments, not interest; outstanding principal is labelled an estimate.
+- Transaction identity is bank + account suffix + bank reference, and the rule is strict by design: a later notification that reuses a posted reference with different figures is set aside as a duplicate ("different details, review both") and never replaces the original. A bank correction under the same reference is therefore handled by dismissing the copy and, when the correction is real, posting it under a distinct reference; there is no in-place edit or void of a posted row.
+- The same rule means a bank that genuinely reuses references for different transactions would need the identity extended (for example with the value date). The supplied banks do not.
 
 ## 6. Production and scalability considerations
 
