@@ -22,6 +22,7 @@ export { BucketCachePurge, DOQueueHandler, DOShardedTagCache } from './.open-nex
 
 interface Env {
   INBOX_WEBHOOK_SECRET?: string;
+  INBOX_ALLOWED_SENDERS?: string;
   [key: string]: unknown;
 }
 
@@ -57,6 +58,13 @@ const worker = {
   async email(message: EmailMessage, env: Env, ctx: Ctx): Promise<void> {
     if (!env.INBOX_WEBHOOK_SECRET) {
       message.setReject('Inbox integration is not configured.');
+      return;
+    }
+    const allowed = (env.INBOX_ALLOWED_SENDERS ?? '').split(',').map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean);
+    const domain = (/@([A-Za-z0-9.-]+)/.exec(message.from)?.[1] ?? '').toLowerCase();
+    if (allowed.length > 0 && !allowed.some((d) => domain === d || domain.endsWith(`.${d}`))) {
+      console.log(JSON.stringify({ event: 'email.refused', from: message.from }));
+      message.setReject('Sender not allowed.');
       return;
     }
     const raw = await new Response(message.raw).text();

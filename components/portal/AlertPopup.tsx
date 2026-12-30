@@ -99,8 +99,9 @@ export function AlertPopup({ initial }: { initial: PopupAlert[] }) {
     const next = new Set(seen);
     for (const a of fresh) next.add(a.id);
     writeSeen(next);
+    const ids = fresh.map((a) => a.id);
     startTransition(() => {
-      void markNotificationsReadAction();
+      void markNotificationsReadAction(ids);
     });
   };
 

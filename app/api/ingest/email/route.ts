@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SYSTEM_SESSION } from '@/lib/app/contract';
 import { bearerMatches } from '@/lib/server/bearer';
 import { getServices } from '@/lib/server/context';
+import { parseAllowedSenders, refusedSenders } from '@/lib/server/senders';
 
 /**
  * Automated inbox integration. Any forwarder that can POST an email delivers
@@ -32,6 +33,8 @@ export async function POST(request: NextRequest) {
     if (!content.startsWith('From ')) content = `From inbox@ark-sentinel ${new Date().toUTCString()}\n${content}`;
   }
   if (!content.trim()) return NextResponse.json({ error: 'Empty body.' }, { status: 400 });
+  const refused = refusedSenders(content, parseAllowedSenders(env.INBOX_ALLOWED_SENDERS));
+  if (refused.length > 0) return NextResponse.json({ error: `Sender not allowed: ${refused.join(', ')}` }, { status: 403 });
 
   try {
     const report = await app.importNotifications(SYSTEM_SESSION, { fileName, content, format: fileName.endsWith('.csv') ? 'csv' : 'mbox' });

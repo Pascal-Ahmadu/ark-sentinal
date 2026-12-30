@@ -11,12 +11,14 @@ export interface ServerEnv {
   ANTHROPIC_API_KEY?: string;
   AI_MODEL?: string;
   INBOX_WEBHOOK_SECRET?: string;
+  /** Comma-separated sender domains the inbox accepts; empty means any sender (unrecognised banks are set aside anyway). */
+  INBOX_ALLOWED_SENDERS?: string;
   RESEND_API_KEY?: string;
   ALERT_EMAIL_FROM?: string;
   APP_BASE_URL?: string;
 }
 
-const KEYS: (keyof ServerEnv)[] = ['ANTHROPIC_API_KEY', 'AI_MODEL', 'INBOX_WEBHOOK_SECRET', 'RESEND_API_KEY', 'ALERT_EMAIL_FROM', 'APP_BASE_URL'];
+const KEYS: (keyof ServerEnv)[] = ['ANTHROPIC_API_KEY', 'AI_MODEL', 'INBOX_WEBHOOK_SECRET', 'INBOX_ALLOWED_SENDERS', 'RESEND_API_KEY', 'ALERT_EMAIL_FROM', 'APP_BASE_URL'];
 
 export async function readServerEnv(): Promise<ServerEnv> {
   let cf: Record<string, unknown> = {};

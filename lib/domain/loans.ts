@@ -63,23 +63,27 @@ const addDays = (date: string, days: number): string => {
 /**
  * How strongly a debit points at this loan: 2 when the narration or
  * counterparty carries the lender's reference, 1 when it carries the lender's
- * name, 0 when only the narration categorises as a loan repayment, -1 when it
- * is no repayment of this loan at all. All matching is case-insensitive.
+ * name together with loan wording (loan, repayment, instalment, facility), 0
+ * when only the narration categorises as a loan repayment, -1 when it is no
+ * repayment of this loan at all. A lender's name alone is not enough: a
+ * lender is also a counterparty for fees and other payments, and those must
+ * never be allocated to an instalment. All matching is case-insensitive.
  */
+const LOAN_WORDING = /\b(loan|repay|repayment|instal|facility)/;
 function matchTier(loan: Pick<LoanFacility, 'reference' | 'lender'>, t: Pick<Transaction, 'direction' | 'description' | 'counterparty'>): -1 | 0 | 1 | 2 {
   if (t.direction !== 'debit') return -1;
   const haystack = `${t.description} ${t.counterparty ?? ''}`.toLowerCase();
   const reference = loan.reference.trim().toLowerCase();
   const lender = loan.lender.trim().toLowerCase();
   if (reference && haystack.includes(reference)) return 2;
-  if (lender && haystack.includes(lender)) return 1;
+  if (lender && haystack.includes(lender) && LOAN_WORDING.test(haystack)) return 1;
   return categorise(t.description, 'debit') === 'loan_repayment' ? 0 : -1;
 }
 
 /**
  * True when a debit's narration or counterparty carries the lender's
- * reference or name (case-insensitive), or the narration categorises as a
- * loan repayment. Looks at one loan in isolation: use `matchRepayments` when
+ * reference, or the lender's name with loan wording (case-insensitive), or
+ * the narration categorises as a loan repayment. Looks at one loan in isolation: use `matchRepayments` when
  * the company holds several facilities, so a debit funds at most one of them.
  */
 export function isRepaymentOf(loan: Pick<LoanFacility, 'reference' | 'lender'>, t: Pick<Transaction, 'direction' | 'description' | 'counterparty'>): boolean {

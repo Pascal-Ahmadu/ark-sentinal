@@ -200,10 +200,13 @@ export async function addAccountAction(_prev: ActionState, formData: FormData): 
   }
 }
 
-export async function markNotificationsReadAction(): Promise<void> {
+/** Marks the given notifications read (an array of ids, or a form's `id` fields), or every unread one when none are passed. */
+export async function markNotificationsReadAction(input?: string[] | FormData): Promise<void> {
   const session = await requireSession();
   const { app } = await getServices();
-  await app.markNotificationsRead(session);
+  const raw = Array.isArray(input) ? input : input instanceof FormData ? input.getAll('id').map(String) : [];
+  const only = raw.filter((id) => id.length > 0 && id.length <= 64).slice(0, 200);
+  await app.markNotificationsRead(session, only && only.length > 0 ? only : undefined);
   revalidatePath('/', 'layout');
 }
 

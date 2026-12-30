@@ -9,6 +9,9 @@ AI_MODEL=claude-opus-5
 
 # Shared secret for the automated inbox endpoint (POST /api/ingest/email).
 INBOX_WEBHOOK_SECRET=
+# Optional: comma-separated sender domains the inbox accepts (e.g. bank-a.example,bank-b.example).
+# Empty accepts any sender; unrecognised banks are set aside either way.
+INBOX_ALLOWED_SENDERS=
 
 # Email delivery of high-severity alerts through Resend. Optional.
 RESEND_API_KEY=

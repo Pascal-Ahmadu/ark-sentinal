@@ -67,8 +67,13 @@ describe('isRepaymentOf', () => {
     expect(isRepaymentOf(loan, debit('t2', '2026-12-28T10:00:00Z', 150_000_000, 'December instalment', 'ARKWC-ALPHA'))).toBe(true);
   });
 
-  it('matches the lender name case-insensitively in the counterparty', () => {
+  it('matches the lender name case-insensitively in the counterparty when the narration is about the loan', () => {
     expect(isRepaymentOf(loan, debit('t1', '2026-12-28T10:00:00Z', 150_000_000, 'Facility instalment Dec', 'ARK CAPITAL'))).toBe(true);
+  });
+
+  it('does not treat every payment to the lender as a repayment', () => {
+    expect(isRepaymentOf(loan, debit('t1', '2026-12-28T10:00:00Z', 2_500_000, 'Transfer to Ark Capital, arrangement fee'))).toBe(false);
+    expect(isRepaymentOf(loan, debit('t2', '2026-12-28T10:00:00Z', 150_000_000, 'Advisory retainer', 'Ark Capital'))).toBe(false);
   });
 
   it('matches a loan-repayment narration with neither reference nor lender', () => {
