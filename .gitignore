@@ -61,4 +61,6 @@ CLAUDE.md
 # Agent working notes, kept locally and out of the submission
 AGENTS.md
 CLAUDE.md
-/docs/
+/docs/*
+!/docs/TECHNICAL.md
+!/docs/TECHNICAL.pdf

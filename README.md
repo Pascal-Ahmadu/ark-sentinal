@@ -4,6 +4,8 @@ Ark Capital's transaction monitoring and financial intelligence platform. It ing
 
 Built for the Ark Capital Stage Two Technical Engineering Assessment.
 
+**Video walkthrough (4:16):** https://youtu.be/2mn9hfNlM_s · **Technical document:** [docs/TECHNICAL.md](docs/TECHNICAL.md)
+
 ## Demo credentials
 
 Live application: https://ark-sentinel.carm-portal.workers.dev (Cloudflare Workers + D1, with the supplied dataset already imported and the AI layer configured).
