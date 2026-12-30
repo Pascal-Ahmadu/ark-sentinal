@@ -220,7 +220,9 @@ Actual time spent: **[fill in before submitting]** hours, across design, impleme
 - An import is not one database transaction: the Store port has no batch primitive on D1, so a crash mid-import leaves a run marked failed with the records posted so far; re-uploading continues safely because posted references are skipped.
 - Reads use simple equality queries and in-memory aggregation, which is fine for thousands of transactions but would need dedicated SQL aggregates and pagination at the database for very large portfolios.
 - Dates assume West Africa Time, as the dataset states.
-- No live email-provider integration; the dataset's `.example` domains cannot be used as endpoints.
+- Transaction identity is bank + account suffix + bank reference, and that rule is strict by design: a later notification reusing a posted reference with different figures is set aside as a duplicate ("different details, review both") and never replaces the original. If a bank corrects a transaction under the same reference, the officer dismisses the copy and, when the correction is real, imports or posts it under a distinct reference; there is no in-place edit or void of a posted row (see Scope decisions).
+- The same rule means a bank that genuinely reuses references for different transactions would need the identity extended (for example with the value date). The supplied banks do not.
+- The dataset's `.example` bank domains cannot send live mail; the live inbox address receives notifications from any real sender and recognises the bank from the body.
 
 ## Production considerations
 
